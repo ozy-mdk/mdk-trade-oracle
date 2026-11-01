@@ -25,6 +25,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from mdk_trading_oracle.core.config import get_settings  # noqa: E402
 from mdk_trading_oracle.core.db import PostgresManager  # noqa: E402
 from mdk_trading_oracle.data.bronze.news import ensure_news_tables, load_trading_dates  # noqa: E402
 from mdk_trading_oracle.data.gold.tertip_forecasts import _direction as t1_dir  # noqa: E402
@@ -60,7 +61,15 @@ from mdk_trading_oracle.models.timestral_forecaster import (  # noqa: E402
     horizon_deadband,
 )
 from scripts.experiments.experiment_timestral_news_covariates import build_covariates, load_frame  # noqa: E402
-from scripts.experiments.tournament_variants import EVENT_COLS, MEAN_REVERSION, REGIME_COLS, regime  # noqa: E402
+from scripts.experiments.tournament_variants import (  # noqa: E402
+    EVENT_COLS,
+    MEAN_REVERSION,
+    NEWS_VECTOR_SETS,
+    REGIME_COLS,
+    add_news_vectors,
+    build_news_vector_cache,
+    regime,
+)
 
 STOCKS = ["ASELS", "AKBNK", "ISCTR", "GARAN", "YKBNK", "THYAO"]
 FRAMES_DIR = Path.home() / "data" / "mdk_oracle" / "experiments" / "feature_importance" / "frames"
@@ -129,6 +138,9 @@ def _add_local_event_features(df: pd.DataFrame, sym: str) -> pd.DataFrame:
 
 
 def _apply_local_feature_set(df: pd.DataFrame, sym: str, fs: str) -> tuple[pd.DataFrame, list[str], list[str]]:
+    if fs in NEWS_VECTOR_SETS:
+        out, added = add_news_vectors(df, sym, fs)
+        return out, added, []
     if fs == "events":
         return _add_local_event_features(df, sym), list(EVENT_COLS), []
     if fs == "regime_no_sma50":
@@ -140,17 +152,26 @@ def _apply_local_feature_set(df: pd.DataFrame, sym: str, fs: str) -> tuple[pd.Da
     return df.copy(), [], []
 
 
+def load_crown_feature_sets() -> dict[str, str]:
+    return get_settings().load_yaml("agents.yaml").get("crown_feature_sets", {}) or {}
+
+
 def _crown_policy_c_for_symbol(sym: str, dates: list[str]) -> tuple[dict[str, dict[str, Any]], pd.DataFrame]:
     """Return `(latest_crowns_by_horizon, full_90_session_policy_c_track)` for `sym`."""
     c_ev = pd.read_parquet(VARIANTS_DIR / f"candidates_events_{sym}.parquet")
     c_reg = pd.read_parquet(VARIANTS_DIR / f"candidates_regime_no_sma50_{sym}.parquet")
     c_pr = pd.read_parquet(VARIANTS_DIR / f"candidates_production_{sym}.parquet")
 
+    news_sets = load_crown_feature_sets()
+    c_news = {h: pd.read_parquet(VARIANTS_DIR / f"candidates_{fs}_{sym}.parquet") for h, fs in news_sets.items()}
+    c_15 = c_news.get("15d", c_pr)
+    c_30 = c_news.get("30d", c_pr)
+
     pool = pd.concat([
         c_ev[c_ev["horizon"].isin(["1d", "3d"])],
         c_reg[c_reg["horizon"].isin(["5d", "10d"])],
-        c_pr[(c_pr["horizon"] == "15d") & (~c_pr["config_key"].str.contains("/63/"))],
-        c_pr[c_pr["horizon"] == "30d"],
+        c_15[(c_15["horizon"] == "15d") & (~c_15["config_key"].str.contains("/63/"))],
+        c_30[c_30["horizon"] == "30d"],
     ], ignore_index=True)
 
     cfgs_all = candidate_configs()
@@ -165,11 +186,11 @@ def _crown_policy_c_for_symbol(sym: str, dates: list[str]) -> tuple[dict[str, di
         c1 = crown_single(c_ev, m, "1d", configs=cfgs_all, eval_sessions=90)
         # Crown 3D-15D family-first on pool, and 30D on production
         # For each horizon in pool, pick best candidate in crowned family
-        champs_pr = crown(c_pr[c_pr["horizon"] != "1d"], m, configs=cfgs_all, eval_sessions=90) or {}
         champs_ev = crown(c_ev[c_ev["horizon"] != "1d"], m, configs=cfgs_all, eval_sessions=90) or {}
         champs_reg = crown(c_reg[c_reg["horizon"] != "1d"], m, configs=cfgs_all, eval_sessions=90) or {}
         cfgs_no63 = [c for c in cfgs_all if c.lookback != 63]
-        champs_no63 = crown(c_pr[c_pr["horizon"] != "1d"], m, configs=cfgs_no63, eval_sessions=90) or {}
+        champs_no63 = crown(c_15[c_15["horizon"] != "1d"], m, configs=cfgs_no63, eval_sessions=90) or {}
+        champs_30 = crown(c_30[c_30["horizon"] != "1d"], m, configs=cfgs_all, eval_sessions=90) or {}
 
         chosen: dict[str, dict[str, Any]] = {}
         if c1:
@@ -181,9 +202,9 @@ def _crown_policy_c_for_symbol(sym: str, dates: list[str]) -> tuple[dict[str, di
         if "10d" in champs_reg:
             chosen["10d"] = {**champs_reg["10d"], "feature_set": "regime_no_sma50", "crown_date": m}
         if "15d" in champs_no63:
-            chosen["15d"] = {**champs_no63["15d"], "feature_set": "production", "crown_date": m}
-        if "30d" in champs_pr:
-            chosen["30d"] = {**champs_pr["30d"], "feature_set": "production", "crown_date": m}
+            chosen["15d"] = {**champs_no63["15d"], "feature_set": news_sets.get("15d", "production"), "crown_date": m}
+        if "30d" in champs_30:
+            chosen["30d"] = {**champs_30["30d"], "feature_set": news_sets.get("30d", "production"), "crown_date": m}
 
         for h, ch in chosen.items():
             latest_crowns[h] = ch
@@ -301,6 +322,7 @@ def build_bundle() -> None:
     layer_cfg = load_layer_config()
     gate_mode = layer_cfg.get("base_gate_mode") if layer_cfg.get("enabled") else None
     layer_spec = layer_cfg.get("horizons", {}) if layer_cfg.get("enabled") else {}
+    build_news_vector_cache(STOCKS)
     prepared = {sym: _prepare_symbol(sym, gate_mode) for sym in STOCKS}
     layer_preds, layer_training, layer_vectors = _build_layer(prepared, layer_cfg)
     _report_layer(prepared, layer_preds)

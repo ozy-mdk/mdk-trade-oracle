@@ -13,7 +13,7 @@ Read this first if you are picking up this work, with any tool or agent. Add a n
 | Forecast gate | `flow_only` is live for the 6 focus stocks | `models/three_forces_gate.py`, `config/agents.yaml` |
 | API and UI | Live | `GET /api/v1/tertip/news-regime`, `frontend/src/components/NewsRegimePanel.tsx` |
 | Daily schedule | Installed on the user's Mac, 20:00 local time. Machine-specific: run the installer on any other machine | Daily job section |
-| Published forecasts | Bundle built with the 1D news layer and `flow_only` gate, for the 6 focus stocks | D-023 |
+| Published forecasts | 1D news layer, political feature sets in 15D and 30D crowning, `flow_only` gate, for the 6 focus stocks | D-023, D-024 |
 
 ## Switching provider
 
@@ -271,6 +271,24 @@ On a Timestral-only base with 7 stocks, the gain is +3.49/+8.73 pp, and TTKOM ga
 **Crowning.** Policy C candidate pools are unchanged. Adding `nv_*` feature sets depends on the tournament results.
 
 **Limits.** Only the 6 stocks in the bundle have this; the other BIST 30 stocks keep earlier gold. Data ends at 2026-10-23.
+
+### D-024: News vectors in Policy C crowning for 15D and 30D
+**Evidence.** The re-crowning tournament (`scripts/experiments/tournament_variants.py`, 75 candidates, 7 stocks, monthly crowns) on the Policy C track, against production:
+
+| Set | 1D | 3D | 5D | 10D | 15D | 30D |
+|---|---|---|---|---|---|---|
+| `nv_foreign` | -0.48 | -2.22 | -1.27 | -3.97 | -0.48 | +1.59 |
+| `nv_political` | +1.27 | -1.27 | +1.43 | -2.06 | **+6.03** (55W/17L) | -0.79 |
+| `nv_signed` | +0.95 | -2.06 | -1.27 | -0.32 | +0.48 | **+5.24** (44W/11L) |
+
+**Decision.** `crown_feature_sets` in `config/agents.yaml` crowns 15D on `nv_political` and 30D on `nv_signed`. These were picked from 18 comparisons on the same sessions, so they were then graded on the production blend, which was not used to choose them.
+
+| Production blend, 6 stocks | Before | After | Before, PRE-90 | After, PRE-90 | MAE |
+|---|---|---|---|---|---|
+| 15D | 71.7 | **72.2** | 60.8 | **61.0** | 6.60 to 6.37 |
+| 30D | 69.6 | **71.5** | 63.3 | **65.0** | 6.91 to 6.75 |
+
+The blend gives Policy C only part of the signal, so these gains are much smaller than on the Policy C track. By stock at 15D: YKBNK +3.4, ASELS, AKBNK and ISCTR about +2.2, GARAN -1.1, THYAO -5.6. At 30D only YKBNK changes (+11.2). The foreign-meeting signal does not help crowned models, and the layer does not help swing horizons on this base. `nv_llm`, `nv_foreign_surprise` and `nv_fresh_politics` have not been run.
 
 ## Open items
 
