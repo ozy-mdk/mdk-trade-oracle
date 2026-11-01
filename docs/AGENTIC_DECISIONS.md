@@ -137,6 +137,49 @@ Only 14 events, several horizons were checked, and the effect is gone by 10D. Tw
 
 **Decision.** Nothing changes in forecasts. Test this hypothesis on new events only: political selloffs do not mean-revert over 3-5 sessions the way ordinary selloffs do. Date-only timing also hides overnight and first-day moves, so the better test uses exact-time `LIVE` headlines as they accumulate.
 
+### D-019: Vectors inside Timestral, and a learned layer on top
+**Why.** The user pointed out that news had been judged without ever running it in the model. Weights are pretrained, so the model does not know what a channel means, and a layer that can learn this was tested as well. Any weak result leads to the next attempt below. It does not close the idea.
+
+**Attempt 1: past covariates in Timestral** (`scripts/experiments/experiment_timestral_news_covariates.py`, same origins, only covariates change). All-zero rows alone flip forecasts, so `placebo_zeros` and `placebo_shuffled` are controls. The `uni` hybrid reproduces production exactly.
+
+| Hybrid, gate off, mean of 6 horizons | LAST-90 change | PRE-90 change |
+|---|---|---|
+| Zero control | -1.33 pp | -0.41 pp |
+| Flow | +0.68 pp (5D 61.11 to 68.15) | -3.58 pp |
+| Keyword news | -3.46 pp | -6.07 pp |
+| Political calendar | -2.01 pp | -5.02 pp |
+
+Direct covariates flip many forecasts with wins and losses close to balanced. On Timestral alone, political gains +2.4 pp at 5D in both periods.
+
+**Attempt 2: learned layer** (`scripts/experiments/experiment_news_learned_layer.py`, monthly refit on realized outcomes, pooled by horizon). Best so far: ridge on the base forecast's error using political calendar vectors, at 5D, 10D and 15D. PRE-90 picked those horizons and LAST-90 confirms them.
+
+| 5D / 10D / 15D, 1,620 LAST-90 rows | Base | With political vectors |
+|---|---|---|
+| LAST-90 | 61.1 / 64.4 / 71.5 | 61.7 / 65.9 / 72.6 (+1.05 pp) |
+| PRE-90 | 50.2 / 48.8 / 64.2 | 53.6 / 52.4 / 68.0 (+3.56 pp) |
+
+Controls:
+- Beats all 30 session shuffles in both periods.
+- Against 30 versions of the series slid to other dates, which keep its persistence, 13.3% matched it on LAST-90 and 6.7% on PRE-90. This is promising, not proven.
+- 45 of the LAST-90 wins (with 34 losses) come from one month, July 2026.
+
+Channels (LAST-90, PRE-90): foreign-leader meetings +1.30, +1.12; domestic events +0.06, +0.56; signed reaction -0.06, +0.33.
+
+**Failures that point somewhere.**
+- LLM vectors scored -12 pp, a scaling artifact: labels and news coverage are concentrated in recent sessions, and at that time labeling was incomplete. Clipping is now always on, and a rolling scale is optional. Rolling scale hurt the political set on LAST-90 (-0.62 pp), so it is not the default for sparse channels.
+- The shock switch lost in PRE-90 (68 wins, 98 losses) and did not fire in LAST-90. The two-session reaction hides moves like May 2026 (-5.8%, then +4.9%).
+
+**Caveats.** The political calendar was compiled in 2026 by event type and could still reflect hindsight. LLM and keyword history carry retrieval bias. Nothing is wired into forecasts.
+
+**Next attempts, in order.**
+1. Re-run covariates and the layer with fully labeled LLM vectors.
+2. Expand foreign-relations events (calls, sanctions, summits) and sign them with LLM tone.
+3. Use `known_covariates` for scheduled events: MPC, elections, hearings, earnings.
+4. Add vectors to Policy C training.
+5. Fine-tune Timestral on BIST with covariates.
+6. Use Turkish sentence embeddings instead of scores.
+7. Choose channels per stock and horizon from past data only.
+
 ## Open items
 
 - `config/instruments.yaml` has wrong names and sectors for `TRALT` (listed as a gold certificate, actually Türk Altın İşletmeleri, formerly KOZAL) and `TRMET` (listed as Tureks Turunç, actually TR Anadolu Metal, formerly KOZAA). Not changed, because this is pipeline reference data. Both codes changed on 2025-11-24.

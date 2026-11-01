@@ -253,3 +253,20 @@ def test_political_event_calendar_is_valid() -> None:
 def test_political_headlines_stay_out_of_keyword_regimes() -> None:
     source = (Path(__file__).parents[1] / "scripts" / "agents" / "score_agentic_news_regimes.py").read_text(encoding="utf-8")
     assert 'df_news[df_news["scope"] != POLITICS_SCOPE]' in source
+
+
+def test_political_vectors_cannot_see_later_events() -> None:
+    import pandas as pd
+
+    from scripts.experiments.experiment_timestral_news_covariates import political_channels
+
+    dates = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2026-01-05", periods=40)]
+    close = 100.0 + np.arange(40, dtype=float)
+    early = pd.DataFrame([{"event_date": dates[10], "category": "LEADER_US"}])
+    both = pd.concat([early, pd.DataFrame([{"event_date": dates[25], "category": "ELECTION"}])], ignore_index=True)
+    a, b = political_channels(dates, close, early), political_channels(dates, close, both)
+    # The later event can first appear at the next session's close, never at or before its own date.
+    pd.testing.assert_frame_equal(a.iloc[:26], b.iloc[:26])
+    assert b["event_election"].iloc[26] > 0.0
+    # The earlier event appears on the session after its date, not on the date itself.
+    assert a["event_leader_us"].iloc[10] == 0.0 and a["event_leader_us"].iloc[11] > 0.0
