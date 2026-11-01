@@ -280,3 +280,52 @@ def test_shadow_signals_match_where_they_were_tested() -> None:
     assert SIGNALS["fresh_politics"]["horizons"] == ("1d",)
     assert "PRIMARY KEY (signal, symbol, as_of_date, horizon)" in SHADOW_DDL
     assert MAX_LOG_DELAY_DAYS <= 3
+
+
+def _layer_rows(n: int = 120):
+    import pandas as pd
+
+    rng = np.random.default_rng(3)
+    dates = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2026-01-05", periods=n)]
+    rows = []
+    for sym in ("A", "B", "C", "D"):
+        for i, d in enumerate(dates):
+            rows.append({
+                "symbol": sym, "trade_date": d, "target_date_end": dates[min(i + 1, n - 1)], "horizon": "1d",
+                "pred": float(rng.normal()), "x": float(rng.normal()), "actual": float(rng.normal()),
+            })
+    return pd.DataFrame(rows)
+
+
+def test_news_layer_cannot_see_outcomes_after_its_crowning_date() -> None:
+    from mdk_trading_oracle.models.news_layer import walk_forward
+
+    rows = _layer_rows()
+    base = walk_forward(rows, ["x"], 300.0)
+    crown = sorted(base.loc[base["layer_active"], "trade_date"])[0]
+    changed = rows.copy()
+    changed.loc[changed["target_date_end"] >= crown, "actual"] = 99.0
+    other = walk_forward(changed, ["x"], 300.0)
+    month = crown[:7]
+    a = base[base["trade_date"].str[:7] == month].sort_values(["symbol", "trade_date"])["layer_pred"].to_numpy()
+    b = other[other["trade_date"].str[:7] == month].sort_values(["symbol", "trade_date"])["layer_pred"].to_numpy()
+    assert np.allclose(a, b)
+
+
+def test_news_layer_keeps_base_without_enough_history_and_respects_min_size() -> None:
+    from mdk_trading_oracle.models.news_layer import apply_min_size, walk_forward
+
+    rows = _layer_rows(n=30)
+    out = walk_forward(rows, ["x"], 300.0)
+    assert not out["layer_active"].any() and np.allclose(out["layer_pred"], out["pred"])
+    assert np.allclose(apply_min_size(np.array([0.1, -0.1, 0.5, -0.5]), 0.3), [0.3, -0.3, 0.5, -0.5])
+
+
+def test_layer_labels_fit_the_gold_column() -> None:
+    from mdk_trading_oracle.models.horizon_crowning import candidate_configs
+    from mdk_trading_oracle.models.timestral_forecaster import HORIZONS_ALL, format_hybrid_champion_name
+    from scripts.generate_timestral_gold_bundle import with_layer_label
+
+    models = {c.model for c in candidate_configs()}
+    labels = {with_layer_label(format_hybrid_champion_name(m, h)) for m in models for h in HORIZONS_ALL}
+    assert max(len(label) for label in labels) <= 32

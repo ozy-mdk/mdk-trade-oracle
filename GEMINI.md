@@ -219,4 +219,5 @@ To allow seamless portability across different team members' local machines:
 - **Read `docs/AGENTIC_DECISIONS.md` first.** It holds the current state, every decision with its evidence, and how to switch LLM provider. `docs/AGENTIC_3FORCES_NEWS_ARCHITECTURE.md` explains the mechanics.
 - **Document as you go, for any agent.** Record decisions and implementation in the repo in the same change as the code. Agent specs, prompts and model choices live in repo files (`.agents/`, `config/agents.yaml`, `config/agents/prompts/`), never only in a tool's session folder or private memory.
 - **Provider-neutral LLM access.** Code calls `agents/providers.py`, and everything provider-specific is in `config/agents.yaml`.
-- **Shadow mode.** LLM headline labels must not reach a forecast until decision D-009 is met.
+- **Shadow mode.** News signals reach a forecast only through `forecast_layer` in `config/agents.yaml`, and only after being graded on the production base (D-023).
+- **Gold bundle.** `scripts/generate_timestral_gold_bundle.py` builds a candidate and compares it with what is published; `--publish` makes it live.

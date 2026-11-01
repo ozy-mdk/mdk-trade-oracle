@@ -10,6 +10,19 @@
 gate:
   mode: flow_only
 
+# Monthly walk-forward layer on the crowned hybrid forecast, in scripts/generate_timestral_gold_bundle.py.
+# Horizons not listed keep the base forecast. Evidence: docs/AGENTIC_DECISIONS.md, D-020 to D-023.
+forecast_layer:
+  enabled: true
+  base_gate_mode: flow_only
+  penalty: 300.0
+  horizons:
+    # 5D-15D did not improve on the production base (D-023). They stay in the shadow trial until they do.
+    1d:
+      signal: fresh_politics
+      columns: [fresh_domestic_political_risk, fresh_domestic_political_relief]
+      min_abs_return_pct: 0.30
+
 news:
   stale_after_sessions: 2       # API flags news as stale beyond this many sessions behind the latest market session
   min_live_sessions_for_review: 60  # live-collected sessions required before LLM labels may be evaluated for forecasts

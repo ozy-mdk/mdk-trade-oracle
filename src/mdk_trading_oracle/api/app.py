@@ -2208,6 +2208,19 @@ class GateChangeItem(BaseModel):
     hit_news: bool
 
 
+class NewsLayerAudit(BaseModel):
+    horizon: str
+    signal: str
+    sessions: int
+    hit_base_pct: float
+    hit_layer_pct: float
+    mae_base_pct: float
+    mae_layer_pct: float
+    always_up_pct: float
+    always_down_pct: float
+    beats_both: bool
+
+
 class NewsRegimeResponse(BaseModel):
     symbol: str
     market_latest_session: Optional[str] = None
@@ -2221,6 +2234,7 @@ class NewsRegimeResponse(BaseModel):
     gate_mode: str
     gate_horizons: List[GateHorizonAudit]
     gate_changes: List[GateChangeItem]
+    layer_horizons: List[NewsLayerAudit]
     llm_labels: int
     llm_model: Optional[str] = None
 
@@ -2345,6 +2359,25 @@ def get_news_regime_endpoint(
                     )
                 )
 
+        layer_rows = db.query_df("SELECT * FROM gold_agentic_layer_audit WHERE symbol = %s", [sym])
+        layer_horizons: List[NewsLayerAudit] = []
+        for h, g in layer_rows.groupby("horizon"):
+            up, down = constant_call_hit_rates(g["actual_return_pct"].to_numpy(), HORIZON_DAYS[h])
+            hit_layer = float(g["hit_layer"].mean()) * 100.0
+            layer_horizons.append(
+                NewsLayerAudit(
+                    horizon=str(h),
+                    signal=str(g["signal"].iloc[0]),
+                    sessions=int(len(g)),
+                    hit_base_pct=round(float(g["hit_base"].mean()) * 100.0, 1),
+                    hit_layer_pct=round(hit_layer, 1),
+                    mae_base_pct=round(float((g["base_return_pct"] - g["actual_return_pct"]).abs().mean()), 2),
+                    mae_layer_pct=round(float((g["layer_return_pct"] - g["actual_return_pct"]).abs().mean()), 2),
+                    always_up_pct=round(float(up), 1),
+                    always_down_pct=round(float(down), 1),
+                    beats_both=hit_layer > max(float(up), float(down)),
+                )
+            )
         labels = db.query_df(
             "SELECT model, count(*) AS n FROM silver_news_llm_labels GROUP BY 1 ORDER BY 2 DESC"
         )
@@ -2361,6 +2394,7 @@ def get_news_regime_endpoint(
             gate_mode=get_gate_mode(),
             gate_horizons=gate_horizons,
             gate_changes=gate_changes,
+            layer_horizons=layer_horizons,
             llm_labels=int(labels["n"].sum()) if not labels.empty else 0,
             llm_model=str(labels["model"].iloc[0]) if not labels.empty else None,
         )

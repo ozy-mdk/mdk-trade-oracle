@@ -105,6 +105,38 @@ export const NewsRegimePanel: React.FC<NewsRegimePanelProps> = ({ symbol }) => {
             <div className="text-xs text-slate-400">No flow state for {data.symbol}.</div>
           )}
 
+          {data.layer_horizons.length > 0 && (
+            <div>
+              <div className="text-[11px] text-slate-400 uppercase tracking-wider mb-1">News layer in forecasts, last 90 sessions</div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-[11px] font-mono">
+                  <thead className="text-slate-400">
+                    <tr>
+                      <th className="px-2 py-1 text-left font-normal">Horizon</th>
+                      <th className="px-2 py-1 text-right font-normal">Without</th>
+                      <th className="px-2 py-1 text-right font-normal">With layer</th>
+                      <th className="px-2 py-1 text-right font-normal">Always up</th>
+                      <th className="px-2 py-1 text-right font-normal">Always down</th>
+                      <th className="px-2 py-1 text-right font-normal">Error</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.layer_horizons.map((h) => (
+                      <tr key={h.horizon} className="border-t border-slate-800/80">
+                        <td className="px-2 py-1 text-slate-200 uppercase">{h.horizon}</td>
+                        <HitCell value={h.hit_base_pct} />
+                        <HitCell value={h.hit_layer_pct} beatsBoth={h.beats_both} />
+                        <HitCell value={h.always_up_pct} />
+                        <HitCell value={h.always_down_pct} />
+                        <td className="px-2 py-1 text-right text-slate-300">{h.mae_base_pct.toFixed(2)} → {h.mae_layer_pct.toFixed(2)}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           <div>
             <div className="text-[11px] text-slate-400 uppercase tracking-wider mb-1">Gate track, last 90 sessions</div>
             {data.gate_horizons.length > 0 ? (

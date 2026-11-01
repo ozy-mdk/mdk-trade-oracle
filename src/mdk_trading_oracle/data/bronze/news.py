@@ -95,6 +95,19 @@ CREATE TABLE IF NOT EXISTS agent_llm_runs (
     started_at_trt TIMESTAMP NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS gold_agentic_layer_audit (
+    symbol VARCHAR(16) NOT NULL,
+    horizon VARCHAR(8) NOT NULL,
+    trade_date DATE NOT NULL,
+    signal VARCHAR(32) NOT NULL,
+    actual_return_pct DOUBLE PRECISION NOT NULL,
+    base_return_pct DOUBLE PRECISION NOT NULL,
+    layer_return_pct DOUBLE PRECISION NOT NULL,
+    hit_base BOOLEAN NOT NULL,
+    hit_layer BOOLEAN NOT NULL,
+    PRIMARY KEY (symbol, horizon, trade_date)
+);
+
 CREATE TABLE IF NOT EXISTS gold_agentic_gate_audit (
     symbol VARCHAR(16) NOT NULL,
     horizon VARCHAR(8) NOT NULL,

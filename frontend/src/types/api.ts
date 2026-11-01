@@ -936,6 +936,19 @@ export interface GateChangeItem {
   hit_news: boolean;
 }
 
+export interface NewsLayerAudit {
+  horizon: string;
+  signal: string;
+  sessions: number;
+  hit_base_pct: number;
+  hit_layer_pct: number;
+  mae_base_pct: number;
+  mae_layer_pct: number;
+  always_up_pct: number;
+  always_down_pct: number;
+  beats_both: boolean;
+}
+
 export interface NewsRegimeResponse {
   symbol: string;
   market_latest_session: string | null;
@@ -949,6 +962,7 @@ export interface NewsRegimeResponse {
   gate_mode: string;
   gate_horizons: GateHorizonAudit[];
   gate_changes: GateChangeItem[];
+  layer_horizons: NewsLayerAudit[];
   llm_labels: number;
   llm_model: string | null;
 }

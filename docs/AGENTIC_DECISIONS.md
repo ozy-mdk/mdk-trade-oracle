@@ -10,10 +10,10 @@ Read this first if you are picking up this work, with any tool or agent. Add a n
 | Keyword scoring and regimes | Research only | `scripts/agents/score_agentic_news_regimes.py`, `silver_news_regimes_daily` |
 | LLM labels (including political scores) | Shadow mode: stored, never used by a forecast | `agents/news_classifier.py`, `silver_news_llm_labels`, `agent_llm_runs` |
 | Political events | Calendar and event study; no forecast use | `config/political_events.csv`, `bronze_political_events`, D-018 |
-| Forecast gate | `flow_only` by default, for the 6 focus stocks | `models/three_forces_gate.py`, `config/agents.yaml` |
+| Forecast gate | `flow_only` is live for the 6 focus stocks | `models/three_forces_gate.py`, `config/agents.yaml` |
 | API and UI | Live | `GET /api/v1/tertip/news-regime`, `frontend/src/components/NewsRegimePanel.tsx` |
 | Daily schedule | Installed on the user's Mac, 20:00 local time. Machine-specific: run the installer on any other machine | Daily job section |
-| Gold rebuild | **Not run.** Served forecasts still come from the bundle built before these changes | D-012 |
+| Published forecasts | Bundle built with the 1D news layer and `flow_only` gate, for the 6 focus stocks | D-023 |
 
 ## Switching provider
 
@@ -245,6 +245,32 @@ On a Timestral-only base with 7 stocks, the gain is +3.49/+8.73 pp, and TTKOM ga
 **Requirement.** It logs only when the latest session has a production forecast, so market data and gold must be loaded for new sessions. Until then it records nothing new. New headlines also do not count until the session exists.
 
 **Added for testing.** Surprise and fresh-politics sets in Timestral (`foreign_surprise`, `fresh_politics`) and the tournament (`nv_foreign_surprise`, `nv_fresh_politics`), from `news_vectors_v2_*` caches built with full labels.
+
+### D-023: First end-to-end release: 1D news layer in crowned forecasts and backtests
+**Change.** `scripts/generate_timestral_gold_bundle.py` now applies `models/news_layer.py` on the crowned hybrid forecast. The layer is retrained on the first trading day of each month from outcomes realized before that day, so each ledger session is graded with the layer then in force. A build writes a candidate file and prints a comparison. `--publish` makes it live and fills `gold_agentic_layer_audit`, because the API syncs the published file to gold when it changes. The earlier bundle is at `gold_cache/timestral_gold_bundle.pre_agentic.json`.
+
+**Why the first build was rejected.** It did not reproduce the research numbers, for two reasons:
+1. Timestral covered only the last 135 sessions in this path, so older training rows held raw Policy C values on another scale. Fixed by covering all layer history.
+2. Production's crowned base is stronger than the research base at 10D (68.1 against 64.4). So research gains cannot be assumed to carry over; a change must be graded on the production base.
+
+**Results on the production base, 6 stocks, 540 rows per horizon.**
+
+| Horizon | Published before | Layer on production base | Decision |
+|---|---|---|---|
+| 1D | 54.4, MAE 2.37 | 56.3, MAE 1.82 (always-DOWN 56.1) | **Ship** |
+| 5D | 62.2 | -0.19 pp | Shadow only |
+| 10D | 68.9 | -0.56 pp | Shadow only |
+| 15D | 71.5 | -0.74 pp | Shadow only |
+
+3D and 30D are unchanged. The +2.72 pp combination (D-021, D-022) was measured on the weaker research base and does not carry over, though it still improved 5D and 10D MAE (4.39 to 3.90, 5.49 to 5.22).
+
+**Correction to D-020.** The 58.7% for fresh politics was inflated. `_check_hit` counts a forecast inside the deadband as correct on flat days, and the layer shrinks forecasts into that range. Direction on non-flat days improves from 52.7% to 54.4%; flips are 32 right and 24 wrong across 26 sessions. The shipped version keeps the layer's direction with a 0.30% minimum size (`min_abs_return_pct`), so it does not benefit from that rule and stays a usable BUY or SELL call. On PRE-90 the gain is only +0.13 pp (8 wins, 7 losses), with news on few sessions, so this is a modest, not proven, edge. Live 1D forecasts are often at the 0.30% minimum, so they carry direction more than size and are weak for ranking.
+
+**Gate.** The published bundle moves from the news gate to `flow_only`, as decided in D-003: 5D 62.2 to 61.7, 10D 68.9 to 68.5, 15D 71.5 to 71.7. The earlier numbers relied on rules and keywords written on this same period.
+
+**Crowning.** Policy C candidate pools are unchanged. Adding `nv_*` feature sets depends on the tournament results.
+
+**Limits.** Only the 6 stocks in the bundle have this; the other BIST 30 stocks keep earlier gold. Data ends at 2026-10-23.
 
 ## Open items
 
