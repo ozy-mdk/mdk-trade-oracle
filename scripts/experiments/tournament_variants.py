@@ -66,7 +66,7 @@ REGIME_COLS = ["feat_regime_down", "feat_regime_trend"]
 # variant -> (feature transform, configs to keep)
 COMPUTED = [
     "no_sma50", "regime", "regime_no_sma50", "events", "micro", "micro_regime", "micro_events", "micro_all",
-    "nv_foreign", "nv_political", "nv_signed", "nv_llm",
+    "nv_foreign", "nv_political", "nv_signed", "nv_llm", "nv_foreign_surprise", "nv_fresh_politics",
 ]
 # News and political vector sets (docs/AGENTIC_DECISIONS.md, D-020). Written by build_news_vector_cache().
 NEWS_VECTOR_SETS = {
@@ -80,6 +80,8 @@ NEWS_VECTOR_SETS = {
         "fon_krizi", "bofa_sell", "kamu_floor", "bullish_catalyst", "geo_escalation", "geo_peace",
         "domestic_political_risk", "domestic_political_relief", "tone_us", "tone_russia",
     ],
+    "nv_foreign_surprise": ["event_leader_us", "event_leader_russia", "sur_fon_krizi", "sur_bofa_sell", "sur_kamu_floor", "sur_bullish_catalyst"],
+    "nv_fresh_politics": ["fresh_domestic_political_risk", "fresh_domestic_political_relief"],
 }
 DERIVED = {"no_3m": ("production", 63), "combo": ("regime_no_sma50", 63)}
 ENSEMBLE = {"ens5": "production", "ens5_regime": "regime_no_sma50"}
@@ -240,14 +242,14 @@ def build_news_vector_cache(symbols: list[str]) -> None:
     trading_dates = load_trading_dates(db)
     events = pd.read_csv(Path(__file__).parents[2] / "config" / "political_events.csv", dtype=str, keep_default_na=False)
     for sym in symbols:
-        path = OUT / f"news_vectors_{sym}.parquet"
+        path = OUT / f"news_vectors_v2_{sym}.parquet"
         if not path.exists():
             build_covariates(db, trading_dates, sym, load_frame(sym), events).to_parquet(path)
 
 
 def add_news_vectors(df: pd.DataFrame, sym: str, variant: str) -> tuple[pd.DataFrame, list[str]]:
     columns = NEWS_VECTOR_SETS[variant]
-    vectors = pd.read_parquet(OUT / f"news_vectors_{sym}.parquet")[columns].add_prefix("feat_nv_")
+    vectors = pd.read_parquet(OUT / f"news_vectors_v2_{sym}.parquet")[columns].add_prefix("feat_nv_")
     dates = df["trade_date"].astype(str).str[:10]
     out = df.copy()
     for col in vectors.columns:

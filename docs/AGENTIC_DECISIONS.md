@@ -227,6 +227,25 @@ Domestic politics at 1D is the best candidate. It clears always-DOWN (56.1) on L
 
 **Decision.** At 5D-15D, use surprise rather than decayed levels for any news vector. The combination is the lead candidate for a live trial at 5D-15D. Nothing is wired into forecasts.
 
+### D-022: Live shadow trial and combination breakdown
+**Breakdown of foreign meetings plus market-stress surprise** (hybrid, 6 stocks, base to new):
+
+| Horizon | LAST-90 | Beats both constants | PRE-90 | Beats both constants |
+|---|---|---|---|---|
+| 5D | 61.1 to 63.7 | Yes | 50.2 to 51.6 | No (always-UP 56.5) |
+| 10D | 64.4 to 67.6 | Yes | 48.8 to 53.1 | No (always-UP 56.1) |
+| 15D | 71.5 to 73.9 | Yes | 64.2 to 67.8 | Yes |
+
+By stock (all three horizons, LAST-90 / PRE-90, pp): THYAO +4.8/+8.1, AKBNK +5.2/+2.2, ASELS +4.1/+7.3, ISCTR +4.1/-2.0, YKBNK 0.0/-0.3, GARAN -1.9/+2.2. Flips span 33 sessions on LAST-90 and 66 on PRE-90. July 2026 is 46W/28L, so the result no longer rests only on that month.
+
+On a Timestral-only base with 7 stocks, the gain is +3.49/+8.73 pp, and TTKOM gains +8.5/+20.2. This base is weaker, so it has more room to improve.
+
+**Shadow trial** (`scripts/agents/shadow_news_forecasts.py`, table `gold_agentic_shadow_forecasts`). Two signals: `foreign_surprise` for 5D-15D and `fresh_politics` for 1D. Rows are write-once. The grader skips rows written more than 3 days after their session, so the first 24 rows (session 2026-10-23, written 2026-11-01) do not count. The daily job runs it after labeling.
+
+**Requirement.** It logs only when the latest session has a production forecast, so market data and gold must be loaded for new sessions. Until then it records nothing new. New headlines also do not count until the session exists.
+
+**Added for testing.** Surprise and fresh-politics sets in Timestral (`foreign_surprise`, `fresh_politics`) and the tournament (`nv_foreign_surprise`, `nv_fresh_politics`), from `news_vectors_v2_*` caches built with full labels.
+
 ## Open items
 
 - `config/instruments.yaml` has wrong names and sectors for `TRALT` (listed as a gold certificate, actually Türk Altın İşletmeleri, formerly KOZAL) and `TRMET` (listed as Tureks Turunç, actually TR Anadolu Metal, formerly KOZAA). Not changed, because this is pipeline reference data. Both codes changed on 2025-11-24.

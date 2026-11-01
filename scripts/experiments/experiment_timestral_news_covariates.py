@@ -48,6 +48,7 @@ PRIORITY_7 = [*FOCUS_6, "TTKOM"]
 CONTEXTS = (32, 64, 128, 256)
 STEP_INDEX = {"1d": 0, "3d": 2, "5d": 4, "10d": 9, "15d": 14, "30d": 29}
 HALFLIFE = 5
+SURPRISE_HALFLIFE = 20
 BATCH = 64
 EVAL_SESSIONS = 90
 BOOTSTRAPS = 2000
@@ -76,6 +77,8 @@ VARIANT_CHANNELS = {
     "placebo_shuffled": [*KEYWORD_COLS, *FLOW_COLS, *LLM_COLS, *POLITICAL_COLS],
     "signed": SIGNED_COLS,
     "known_scheduled": [],
+    "foreign_surprise": ["event_leader_us", "event_leader_russia", "sur_fon_krizi", "sur_bofa_sell", "sur_kamu_floor", "sur_bullish_catalyst"],
+    "fresh_politics": ["fresh_domestic_political_risk", "fresh_domestic_political_relief"],
 }
 
 
@@ -164,6 +167,21 @@ def llm_channels(db: PostgresManager, trading_dates: list[str], dates: list[str]
     return daily.apply(causal_ewm)
 
 
+def llm_surprise_channels(db: PostgresManager, trading_dates: list[str], dates: list[str], symbol: str) -> pd.DataFrame:
+    """Each session's average headline intensity minus its own trailing average, so article count does not matter."""
+    heads = load_headlines_with_sessions(db, trading_dates)
+    labels = db.query_df(
+        f"SELECT headline_id, {', '.join(LLM_INTENSITIES)} FROM silver_news_llm_labels WHERE prompt_version = %s",
+        [PROMPT_VERSION],
+    )
+    df = heads.merge(labels, on="headline_id", how="inner")
+    named = [detect_explicit_title_stocks(str(t)) for t in df["title"]]
+    market_wide = df["scope"].isin(["MACRO", POLITICS_SCOPE]).to_numpy() & np.array([not n for n in named], dtype=bool)
+    about_stock = np.array([symbol in n for n in named], dtype=bool)
+    mean = df[market_wide | about_stock].groupby("effective_trade_date")[LLM_INTENSITIES].mean().reindex(dates).fillna(0.0)
+    return (mean - mean.ewm(halflife=SURPRISE_HALFLIFE, adjust=False).mean()).add_prefix("sur_")
+
+
 def build_covariates(db: PostgresManager, trading_dates: list[str], symbol: str, frame: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
     dates = frame["td"].tolist()
     regimes = pd.read_parquet(RAW_CACHE_DIR / "agentic_news_regimes.parquet")
@@ -178,6 +196,7 @@ def build_covariates(db: PostgresManager, trading_dates: list[str], symbol: str,
         + fresh["fresh_tone_us"] + fresh["fresh_tone_russia"] - fresh["fresh_fon_krizi"] - fresh["fresh_bofa_sell"]
         - fresh["fresh_domestic_political_risk"] - fresh["fresh_geo_escalation"]
     )
+    cov = cov.join(llm_surprise_channels(db, trading_dates, dates, symbol))
     scored_path = Path(__file__).parents[2] / "config" / "political_events_scored.csv"
     if scored_path.exists():
         cov = cov.join(signed_channels(dates, pd.read_csv(scored_path, dtype=str, keep_default_na=False)))

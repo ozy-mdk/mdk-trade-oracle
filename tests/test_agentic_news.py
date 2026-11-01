@@ -271,3 +271,12 @@ def test_political_vectors_cannot_see_later_events() -> None:
     assert b["event_election"].iloc[26] > 0.0
     # The earlier event appears on the session after its date, not on the date itself.
     assert a["event_leader_us"].iloc[10] == 0.0 and a["event_leader_us"].iloc[11] > 0.0
+
+
+def test_shadow_signals_match_where_they_were_tested() -> None:
+    from scripts.agents.shadow_news_forecasts import MAX_LOG_DELAY_DAYS, SHADOW_DDL, SIGNALS
+
+    assert SIGNALS["foreign_surprise"]["horizons"] == ("5d", "10d", "15d")
+    assert SIGNALS["fresh_politics"]["horizons"] == ("1d",)
+    assert "PRIMARY KEY (signal, symbol, as_of_date, horizon)" in SHADOW_DDL
+    assert MAX_LOG_DELAY_DAYS <= 3
