@@ -216,6 +216,17 @@ Domestic politics at 1D is the best candidate. It clears always-DOWN (56.1) on L
 - Richer event text so tone can be read.
 - Fine-tuning and Turkish sentence embeddings.
 
+### D-021: Repairing decayed news vectors at 5D-15D
+**Why they hurt.** Summed intensity grows with article count while coverage rises toward the present, and the vector is rarely zero, so a linear layer fits a trend in coverage. `scripts/experiments/experiment_news_decay_remedies.py` tried count-free averages, surprise against a 20-session average, stock-minus-market, strong-headline markers, other half-lives and stronger penalties, across 4 channel groups and 3 penalties.
+
+**Result.** Measuring surprise removes the damage. Market stress at penalty 300 goes from -3.52 (LAST-90) and +1.73 (PRE-90) to **+0.74 and +0.70**. Count-free averages alone do not fix it (-2.16), and neither do slower decay (-3.89) or strong-headline markers (-3.21). A very strong penalty only removes the effect by making flips disappear.
+
+**Limits.** About 130 combinations were tried, so the winner benefits from selection. 6.7% of moved-date versions matched it on LAST-90 and 40% on PRE-90. Treat it as a repair, not a proven signal. `surprise/all` gave +1.79 on LAST-90 but -0.51 on PRE-90.
+
+**Combination.** Foreign-leader markers plus market-stress surprise give the best 5D-15D result so far: **+2.72 pp on LAST-90 (137 flips) and +2.95 pp on PRE-90 (273 flips)**, against +1.30/+1.12 and +0.74/+0.70 separately. Sliding both to 30 other dates: 0% matched on LAST-90 and 3.3% on PRE-90. Both periods informed the choice of these channels, so this needs confirmation on later sessions and `LIVE` headlines.
+
+**Decision.** At 5D-15D, use surprise rather than decayed levels for any news vector. The combination is the lead candidate for a live trial at 5D-15D. Nothing is wired into forecasts.
+
 ## Open items
 
 - `config/instruments.yaml` has wrong names and sectors for `TRALT` (listed as a gold certificate, actually Türk Altın İşletmeleri, formerly KOZAL) and `TRMET` (listed as Tureks Turunç, actually TR Anadolu Metal, formerly KOZAA). Not changed, because this is pipeline reference data. Both codes changed on 2025-11-24.
