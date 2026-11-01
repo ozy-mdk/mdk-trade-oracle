@@ -41,6 +41,8 @@ flowchart TD
 
 LLM labels have no path into a forecast.
 
+Queries cover market topics, political and foreign-relations topics (scope `POLITICS`), index news (`MACRO`) and each BIST 30 stock. Political headlines skip keyword scoring. A stock headline counts only if it names a stock.
+
 ## Point-in-time rules
 
 - An article with a verified timestamp at or before 18:10 TRT counts for that session. Later ones count for the next session.
@@ -81,4 +83,5 @@ scripts/agents/install_daily_schedule.sh            # or --remove
 .venv/bin/python scripts/agents/compare_news_labels.py
 PYTHONPATH=. .venv/bin/python scripts/experiments/experiment_agentic_3forces_news.py
 PYTHONPATH=. .venv/bin/python scripts/experiments/experiment_three_forces_rule_audit.py
+PYTHONPATH=. .venv/bin/python scripts/experiments/experiment_political_events.py
 ```

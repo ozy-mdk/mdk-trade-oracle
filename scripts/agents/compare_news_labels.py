@@ -44,6 +44,13 @@ def main() -> None:
         return
     print(f"Labels: {len(df)}; model(s): {sorted(df['model'].unique())}; prompt(s): {sorted(df['prompt_version'].unique())}")
     scores = [scorer.score_single_headline(t, c) for t, c in zip(df["title"], df["category"])]
+    political = df[df["prompt_version"] != "news_classifier_v1"]
+    if not political.empty:
+        print(
+            f"Political labels: {len(political)}; risk>=0.5: {int((political['domestic_political_risk'] >= ACTIVE).sum())}; "
+            f"relief>=0.5: {int((political['domestic_political_relief'] >= ACTIVE).sum())}; "
+            f"foreign counterparts: {political['foreign_counterpart'].value_counts().to_dict()}"
+        )
     print(f"{'dimension':<18}{'agree':>8}{'llm>=0.5':>10}{'kw>=0.5':>9}{'mean |diff|':>13}")
     for llm_col, kw_col in PAIRS.items():
         llm = df[llm_col].to_numpy(float)

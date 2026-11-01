@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import email.utils
 import sys
+import time
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -35,14 +36,49 @@ from mdk_trading_oracle.data.bronze.news import (
     upsert_headlines,
 )
 
+REQUEST_PAUSE_SECONDS = 0.5
 OUT_DIR = Path.home() / "data" / "mdk_oracle" / "experiments" / "timestral"
 FRAMES_DIR = Path.home() / "data" / "mdk_oracle" / "experiments" / "feature_importance" / "frames"
 BIST30_STOCKS = [
     "AEFES", "AKBNK", "ASELS", "ASTOR", "BIMAS", "EKGYO", "ENKAI", "EREGL",
     "FROTO", "GARAN", "GUBRF", "ISCTR", "KCHOL", "KRDMD", "MGROS", "PETKM",
     "PGSUS", "SAHOL", "SASA", "SISE", "TAVHL", "TCELL", "THYAO", "TOASO",
-    "TRALT", "TTKOM", "TUPRS", "VAKBN", "YKBNK",
+    "TRALT", "TRMET", "TTKOM", "TUPRS", "VAKBN", "YKBNK",
 ]
+
+# Company names as they appear in Turkish headlines; every BIST 30 stock gets its own query (D-016).
+STOCK_QUERY_NAMES: dict[str, str] = {
+    "AEFES": "Anadolu Efes",
+    "AKBNK": "Akbank",
+    "ASELS": "Aselsan",
+    "ASTOR": "Astor Enerji",
+    "BIMAS": "BİM Mağazalar",
+    "EKGYO": "Emlak Konut",
+    "ENKAI": "Enka İnşaat",
+    "EREGL": "Erdemir",
+    "FROTO": "Ford Otosan",
+    "GARAN": "Garanti BBVA",
+    "GUBRF": "Gübre Fabrikaları",
+    "ISCTR": "İş Bankası",
+    "KCHOL": "Koç Holding",
+    "KRDMD": "Kardemir",
+    "MGROS": "Migros",
+    "PETKM": "Petkim",
+    "PGSUS": "Pegasus",
+    "SAHOL": "Sabancı Holding",
+    "SASA": "Sasa Polyester",
+    "SISE": "Şişecam",
+    "TAVHL": "TAV Havalimanları",
+    "TCELL": "Turkcell",
+    "THYAO": "Türk Hava Yolları",
+    "TOASO": "Tofaş",
+    "TRALT": "Türk Altın İşletmeleri",
+    "TRMET": "TR Anadolu Metal",
+    "TTKOM": "Türk Telekom",
+    "TUPRS": "Tüpraş",
+    "VAKBN": "VakıfBank",
+    "YKBNK": "Yapı Kredi",
+}
 
 NEWS_QUERIES: list[tuple[str, str, str]] = [
     # (scope, category, query)
@@ -53,16 +89,25 @@ NEWS_QUERIES: list[tuple[str, str, str]] = [
     ("MACRO", "TCMB_MACRO", "Borsa İstanbul Merkez Bankası faiz OR enflasyon muhasebesi bilanço baskısı"),
     ("MACRO", "GEO_HORMUZ_ENERGY", "Hürmüz Boğazı OR İran İsrail Orta Doğu gerilim Borsa İstanbul OR petrol TÜPRAŞ savunma ASELSAN"),
     ("MACRO", "GEO_UKRAINE_BLACKSEA", "Rusya Ukrayna savaş Karadeniz Borsa İstanbul OR barış müzakere ENKAI THYAO havacılık"),
-    ("ASELS", "STOCK_NEWS", "ASELSAN hisse düşüş OR BofA Aselsan satış OR Aselsan KAP sözleşme"),
-    ("THYAO", "STOCK_NEWS", "THYAO hisse OR Türk Hava Yolları Borsa İstanbul"),
-    ("AKBNK", "STOCK_NEWS", "AKBNK hisse OR Borsa bankacılık endeksi XBANK"),
-    ("GARAN", "STOCK_NEWS", "GARAN hisse OR Garanti BBVA Borsa İstanbul"),
-    ("ISCTR", "STOCK_NEWS", "ISCTR hisse OR İş Bankası Borsa İstanbul"),
-    ("YKBNK", "STOCK_NEWS", "YKBNK hisse OR Yapı Kredi Borsa İstanbul"),
-    ("BIST30_HOLDINGS", "STOCK_NEWS", "KCHOL OR SAHOL OR SISE OR ENKAI hisse Borsa İstanbul BofA"),
-    ("BIST30_INDUST", "STOCK_NEWS", "TUPRS OR EREGL OR KRDMD OR PETKM OR SASA OR GUBRF OR ASTOR hisse Borsa İstanbul"),
-    ("BIST30_AUTO_TRANS", "STOCK_NEWS", "FROTO OR TOASO OR PGSUS OR TAVHL hisse Borsa İstanbul"),
-    ("BIST30_CONS_TELE", "STOCK_NEWS", "BIMAS OR MGROS OR AEFES OR TCELL OR TTKOM OR EKGYO OR VAKBN hisse Borsa İstanbul"),
+    ("MACRO", "INDEX_BIST30", "BIST 30 endeksi OR XU030 OR \"BIST 30\" değişiklik OR BIST 30 hisseleri"),
+    ("MACRO", "INDEX_BIST50", "BIST 50 endeksi OR XU050 OR \"BIST 50\" değişiklik OR BIST 50 hisseleri"),
+    ("MACRO", "INDEX_BIST100", "BIST 100 endeksi OR XU100 OR \"BIST 100\" günü OR Borsa İstanbul günü tamamladı"),
+    ("MACRO", "INDEX_BANKS", "XBANK OR bankacılık endeksi OR BIST banka endeksi"),
+    ("MACRO", "INDEX_FOREIGN_WEIGHT", "MSCI Türkiye endeks değişikliği OR FTSE Russell Türkiye endeks OR yabancı takas oranı"),
+    # Scope POLITICS is stored and labeled by the LLM, but stays out of keyword regimes (D-015).
+    ("POLITICS", "POLITICS_OPPOSITION", "CHP kayyum OR İmamoğlu tutuklama OR Özgür Özel dava OR mutlak butlan"),
+    ("POLITICS", "POLITICS_COURTS", "Anayasa Mahkemesi karar OR kurultay davası OR siyasi operasyon gözaltı belediye başkanı"),
+    ("POLITICS", "POLITICS_ELECTION_PROCESS", "erken seçim OR yeni anayasa OR terörsüz Türkiye süreci OR Öcalan çağrı"),
+    ("POLITICS", "POLITICS_ECON_MANAGEMENT", "Mehmet Şimşek istifa OR kabine değişikliği OR Merkez Bankası başkanı görevden OR ekonomi yönetimi değişiklik"),
+    ("POLITICS", "FOREIGN_US", "Erdoğan Trump görüşme OR Türkiye ABD yaptırım OR CAATSA OR F-35 Türkiye"),
+    ("POLITICS", "FOREIGN_RUSSIA", "Erdoğan Putin görüşme OR Türkiye Rusya doğalgaz OR Rusya yaptırım Türkiye OR Akkuyu"),
+    ("POLITICS", "FOREIGN_EU_ISRAEL", "Türkiye AB gümrük birliği OR Türkiye İsrail ticaret OR Erdoğan NATO zirvesi"),
+]
+
+
+NEWS_QUERIES += [
+    (sym, "STOCK_NEWS", f'{sym} hisse OR "{STOCK_QUERY_NAMES[sym]}" hisse OR "{STOCK_QUERY_NAMES[sym]}" KAP')
+    for sym in BIST30_STOCKS
 ]
 
 
@@ -81,6 +126,8 @@ def harvest_google_news_rss() -> tuple[pd.DataFrame, int]:
             print(f"[WARN] Failed RSS query ({scope}/{category}): {e}")
             failures += 1
             continue
+        finally:
+            time.sleep(REQUEST_PAUSE_SECONDS)
 
         for item in root.findall(".//item"):
             title = (item.findtext("title") or "").strip()

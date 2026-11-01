@@ -34,6 +34,7 @@ import pandas as pd
 
 from mdk_trading_oracle.core.db import PostgresManager
 from mdk_trading_oracle.data.bronze.news import (
+    POLITICS_SCOPE,
     detect_explicit_title_stocks,
     ensure_news_tables,
     load_headlines_with_sessions,
@@ -46,7 +47,7 @@ FOCUS_STOCKS = [
     "AEFES", "AKBNK", "ASELS", "ASTOR", "BIMAS", "EKGYO", "ENKAI", "EREGL",
     "FROTO", "GARAN", "GUBRF", "ISCTR", "KCHOL", "KRDMD", "MGROS", "PETKM",
     "PGSUS", "SAHOL", "SASA", "SISE", "TAVHL", "TCELL", "THYAO", "TOASO",
-    "TRALT", "TTKOM", "TUPRS", "VAKBN", "YKBNK",
+    "TRALT", "TRMET", "TTKOM", "TUPRS", "VAKBN", "YKBNK",
 ]
 
 
@@ -327,6 +328,17 @@ def build_agentic_news_regimes(db: Any) -> tuple[pd.DataFrame, pd.DataFrame]:
     clash_path = OUT_DIR / "three_forces_daily_clash.parquet"
 
     df_news = load_headlines_with_sessions(db, load_trading_dates(db))
+    # Political headlines use words like "gözaltı" that would falsely fire the fund-crisis keywords.
+    df_news = df_news[df_news["scope"] != POLITICS_SCOPE]
+    # One article found by several queries must count once. MACRO and stock scopes sort ahead of older group scopes.
+    df_news = (
+        df_news.assign(_title_key=df_news["title"].map(normalize_tr), _is_group=df_news["scope"].str.startswith("BIST30_"))
+        .sort_values(["_is_group", "published_at_trt"])
+        .drop_duplicates("_title_key")
+        .drop(columns=["_title_key", "_is_group"])
+        .sort_values(["published_at_trt", "headline_id"])
+        .reset_index(drop=True)
+    )
     df_clash = pd.read_parquet(clash_path)
 
     # 1. Verify 100% Point-in-Time Zero-Leakage rule
@@ -356,10 +368,13 @@ def build_agentic_news_regimes(db: Any) -> tuple[pd.DataFrame, pd.DataFrame]:
     for r in df_scored_news.itertuples(index=False):
         eff_date = r.effective_trade_date
         explicit_set = set(r.explicit_stocks)
-        is_market_wide = (r.scope == "MACRO") or (len(explicit_set) == 0)
+        # A stock query can return a headline that names no stock. It is about neither that stock nor the market.
+        if r.scope in FOCUS_STOCKS and not explicit_set:
+            continue
+        is_market_wide = r.scope == "MACRO" or len(explicit_set) == 0
 
         for sym in FOCUS_STOCKS:
-            if sym in explicit_set or (r.scope == sym and len(explicit_set) == 0):
+            if sym in explicit_set:
                 w_fon, w_bofa, w_kamu, w_bull = 1.0, 1.0, 1.0, 1.0
             elif is_market_wide:
                 w_fon = 1.0

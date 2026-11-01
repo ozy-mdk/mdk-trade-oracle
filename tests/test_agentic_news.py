@@ -129,7 +129,8 @@ def test_prompt_sends_only_headline_text() -> None:
 def _label(i: int) -> dict:
     return {
         "id": i, "fon_krizi": 0.0, "bofa_sell": 0.0, "kamu_floor": 0.0, "bullish_catalyst": 0.5,
-        "geo_escalation": 0.0, "geo_peace": 0.0, "is_market_wide": False, "stocks": ["ASELS"],
+        "geo_escalation": 0.0, "geo_peace": 0.0, "domestic_political_risk": 0.0, "domestic_political_relief": 0.0,
+        "foreign_relations_tone": 0.0, "foreign_counterpart": "NONE", "is_market_wide": False, "stocks": ["ASELS"],
     }
 
 
@@ -139,6 +140,10 @@ def test_labels_require_one_valid_result_per_headline() -> None:
         validate_labels({"items": [_label(0)]}, 2)
     with pytest.raises(ProviderError):
         validate_labels({"items": [{**_label(0), "fon_krizi": 1.5}]}, 1)
+    with pytest.raises(ProviderError):
+        validate_labels({"items": [{**_label(0), "foreign_relations_tone": -1.5}]}, 1)
+    with pytest.raises(ProviderError):
+        validate_labels({"items": [{**_label(0), "foreign_counterpart": "MARS"}]}, 1)
 
 
 SPEC = {
@@ -219,3 +224,32 @@ def test_news_regime_endpoint_contract() -> None:
         assert h["link"] is None or h["link"].startswith("https://")
     for g in data["gate_horizons"]:
         assert {"always_up_pct", "always_down_pct", "hit_flow_pct"} <= set(g)
+
+
+def test_every_bist30_stock_has_its_own_query() -> None:
+    spec = importlib.util.spec_from_file_location(
+        "harvester", Path(__file__).parents[1] / "scripts" / "agents" / "harvest_3forces_news.py"
+    )
+    harvester = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(harvester)
+    scopes = [q[0] for q in harvester.NEWS_QUERIES if q[1] == "STOCK_NEWS"]
+    assert len(harvester.BIST30_STOCKS) == 30 and sorted(scopes) == sorted(harvester.BIST30_STOCKS)
+    assert set(harvester.BIST30_STOCKS) == set(news.STOCK_ALIASES) == set(scorer.FOCUS_STOCKS)
+
+
+def test_political_event_calendar_is_valid() -> None:
+    import pandas as pd
+
+    path = Path(__file__).parents[1] / "config" / "political_events.csv"
+    ev = pd.read_csv(path, dtype=str, keep_default_na=False)
+    assert set(ev["category"]) <= {
+        "ELECTION", "ECON_MANAGEMENT", "OPPOSITION_LEGAL", "PEACE_PROCESS", "LEADER_US", "LEADER_RUSSIA",
+    }
+    assert set(ev["verification"]) <= {"search", "partial", "memory"}
+    assert (ev.loc[ev["verification"] != "memory", "source_url"].str.startswith("https://")).all()
+    assert pd.to_datetime(ev["event_date"], format="%Y-%m-%d").notna().all()
+
+
+def test_political_headlines_stay_out_of_keyword_regimes() -> None:
+    source = (Path(__file__).parents[1] / "scripts" / "agents" / "score_agentic_news_regimes.py").read_text(encoding="utf-8")
+    assert 'df_news[df_news["scope"] != POLITICS_SCOPE]' in source

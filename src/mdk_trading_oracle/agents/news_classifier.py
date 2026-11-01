@@ -12,6 +12,7 @@ from typing import Any
 
 import pandas as pd
 from pydantic import BaseModel, Field, ValidationError
+from typing_extensions import Literal
 
 from mdk_trading_oracle.agents.providers import (
     CliProvider,
@@ -26,7 +27,17 @@ from mdk_trading_oracle.data.bronze.news import ensure_news_tables, now_trt
 logger = get_logger(__name__)
 
 TASK = "news_classifier"
-INTENSITY_FIELDS = ("fon_krizi", "bofa_sell", "kamu_floor", "bullish_catalyst", "geo_escalation", "geo_peace")
+INTENSITY_FIELDS = (
+    "fon_krizi",
+    "bofa_sell",
+    "kamu_floor",
+    "bullish_catalyst",
+    "geo_escalation",
+    "geo_peace",
+    "domestic_political_risk",
+    "domestic_political_relief",
+)
+COUNTERPARTS = ("US", "RUSSIA", "EU", "ISRAEL", "OTHER", "NONE")
 
 
 class HeadlineLabel(BaseModel):
@@ -37,6 +48,10 @@ class HeadlineLabel(BaseModel):
     bullish_catalyst: float = Field(ge=0.0, le=1.0)
     geo_escalation: float = Field(ge=0.0, le=1.0)
     geo_peace: float = Field(ge=0.0, le=1.0)
+    domestic_political_risk: float = Field(ge=0.0, le=1.0)
+    domestic_political_relief: float = Field(ge=0.0, le=1.0)
+    foreign_relations_tone: float = Field(ge=-1.0, le=1.0)
+    foreign_counterpart: Literal["US", "RUSSIA", "EU", "ISRAEL", "OTHER", "NONE"]
     is_market_wide: bool
     stocks: list[str]
 
@@ -51,10 +66,12 @@ LABEL_SCHEMA: dict[str, Any] = {
                 "properties": {
                     "id": {"type": "integer"},
                     **{f: {"type": "number", "minimum": 0, "maximum": 1} for f in INTENSITY_FIELDS},
+                    "foreign_relations_tone": {"type": "number", "minimum": -1, "maximum": 1},
+                    "foreign_counterpart": {"type": "string", "enum": list(COUNTERPARTS)},
                     "is_market_wide": {"type": "boolean"},
                     "stocks": {"type": "array", "items": {"type": "string"}},
                 },
-                "required": ["id", *INTENSITY_FIELDS, "is_market_wide", "stocks"],
+                "required": ["id", *INTENSITY_FIELDS, "foreign_relations_tone", "foreign_counterpart", "is_market_wide", "stocks"],
                 "additionalProperties": False,
             },
         }
@@ -129,13 +146,15 @@ def label_batch(db: Any, batch: pd.DataFrame, provider: CliProvider, model: str,
         db.execute(
             """
             INSERT INTO silver_news_llm_labels (headline_id, prompt_version, provider, model, fon_krizi, bofa_sell,
-                kamu_floor, bullish_catalyst, geo_escalation, geo_peace, is_market_wide, stocks, labeled_at_trt)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                kamu_floor, bullish_catalyst, geo_escalation, geo_peace, domestic_political_risk, domestic_political_relief,
+                foreign_relations_tone, foreign_counterpart, is_market_wide, stocks, labeled_at_trt)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT DO NOTHING
             """,
             [
                 ids[label.id], version, provider.name, model, label.fon_krizi, label.bofa_sell, label.kamu_floor,
-                label.bullish_catalyst, label.geo_escalation, label.geo_peace, label.is_market_wide,
+                label.bullish_catalyst, label.geo_escalation, label.geo_peace, label.domestic_political_risk,
+                label.domestic_political_relief, label.foreign_relations_tone, label.foreign_counterpart, label.is_market_wide,
                 ",".join(s.strip().upper() for s in label.stocks), labeled_at,
             ],
         )

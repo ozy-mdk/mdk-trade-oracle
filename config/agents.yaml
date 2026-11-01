@@ -82,8 +82,8 @@ providers:
 
 tasks:
   news_classifier:
-    prompt_file: config/agents/prompts/news_classifier_v1.md
-    prompt_version: news_classifier_v1
+    prompt_file: config/agents/prompts/news_classifier_v2.md
+    prompt_version: news_classifier_v2
     model_tier: fast
     batch_size: 40
     max_headlines_per_run: 300

@@ -1,0 +1,30 @@
+event_date,category,description,verification,source_url
+2022-07-19,LEADER_RUSSIA,Erdoğan-Putin meeting in Tehran,search,https://www.diken.com.tr/?p=1202055
+2022-08-05,LEADER_RUSSIA,Erdoğan-Putin meeting in Sochi,search,https://hurriyetdailynews.com/erdogan-to-meet-putin-in-sochi-on-august-5-175662
+2022-10-13,LEADER_RUSSIA,Erdoğan-Putin meeting in Astana,partial,https://www.lapresse.it/esteri/2022/10/11/ucraina-incontro-erdogan-putin-ad-astana/
+2022-06-28,LEADER_US,Erdoğan-Biden meeting at NATO Madrid summit,memory,
+2022-12-14,OPPOSITION_LEGAL,İmamoğlu sentenced and banned from politics by first-instance court,memory,
+2023-05-14,ELECTION,Presidential and parliamentary election first round,memory,
+2023-05-28,ELECTION,Presidential election runoff,memory,
+2023-06-03,ECON_MANAGEMENT,New cabinet with Mehmet Şimşek as finance minister,search,https://www.intellinews.com/orthodox-simsek-gets-finance-post-in-erdogan-s-new-cabinet-280605
+2023-07-11,LEADER_US,Erdoğan-Biden meeting at NATO Vilnius summit,memory,
+2023-09-04,LEADER_RUSSIA,Erdoğan-Putin meeting in Sochi,partial,https://www.pravda.com.ua/eng/news/2024/06/25/7462434
+2024-02-02,ECON_MANAGEMENT,Central bank governor Erkan resigns and Karahan is appointed,search,https://www.duvarenglish.com/erdogan-appoints-central-bank-deputy-governor-karahan-as-new-chief-following-erkans-resignation-news-63762
+2024-03-31,ELECTION,Local elections,memory,
+2024-07-03,LEADER_RUSSIA,Erdoğan-Putin meeting at SCO summit in Astana,search,https://dailysabah.com/politics/diplomacy/erdogan-invites-putin-to-turkiye-as-leaders-discuss-strategic-ties
+2024-10-23,LEADER_RUSSIA,Erdoğan-Putin meeting at BRICS summit in Kazan,memory,
+2024-10-30,OPPOSITION_LEGAL,Trustee appointed to Esenyurt municipality after mayor detained,memory,
+2025-02-27,PEACE_PROCESS,Öcalan calls on the PKK to disarm and dissolve,search,https://www.globalsecurity.org/wmd/library/news/turkey/2025/turkey-250227-rferl01.htm
+2025-03-19,OPPOSITION_LEGAL,İmamoğlu detained,search,https://www.france24.com/en/asia-pacific/20260309-landmark-trial-begins-for-turkish-opposition-leader-imamoglu
+2025-05-12,PEACE_PROCESS,PKK announces its dissolution,search,https://www.dawn.com/news/1910519
+2025-06-24,LEADER_US,Erdoğan-Trump meeting at NATO Hague summit,search,https://www.turkishminute.com/2026/10/30/erdogan-trump-discuss-ties-ukraine-and-middle-east-in-successive-calls/
+2025-09-01,LEADER_RUSSIA,Erdoğan-Putin meeting at SCO summit in Tianjin,memory,
+2025-09-02,OPPOSITION_LEGAL,Court removes CHP Istanbul leadership and appoints Gürsel Tekin as trustee,partial,"https://www.ntv.com.tr/turkiye/chpde-istanbul-tartismasi-gursel-tekin-eski-il-baskanligi-binasina-geldi,3ZEQM6mTG0aXivM6Mw5D4g"
+2025-09-15,OPPOSITION_LEGAL,CHP congress annulment hearing postponed,search,https://www.istiklal.com.tr/siyaset/chpden-erteleme-karari-sonrasi-aciklama-gursel-tekin-ve-lutfu-savasa-tepki-1062417h
+2025-09-25,LEADER_US,Erdoğan-Trump meeting at the White House,search,https://www.turkishminute.com/2026/10/30/erdogan-trump-discuss-ties-ukraine-and-middle-east-in-successive-calls/
+2025-10-24,OPPOSITION_LEGAL,Court dismisses CHP congress annulment case,partial,https://medyascope.tv/2025/10/25/chp-avukati-caglar-caglayan-anlatiyor-gursel-tekine-ne-olacak/
+2025-12-12,LEADER_RUSSIA,Erdoğan-Putin meeting in Ashgabat,search,https://www.turkishminute.com/2026/10/30/erdogan-trump-discuss-ties-ukraine-and-middle-east-in-successive-calls/
+2026-03-09,OPPOSITION_LEGAL,İmamoğlu corruption trial begins,search,https://www.france24.com/en/asia-pacific/20260309-landmark-trial-begins-for-turkish-opposition-leader-imamoglu
+2026-05-21,OPPOSITION_LEGAL,Appeals court annuls CHP congress and removes Özgür Özel (absolute nullity),search,https://en.wikipedia.org/wiki/Republican_People's_Party_absolute_nullity_crisis
+2026-07-07,LEADER_US,Erdoğan-Trump meeting in Ankara and announcement that CAATSA sanctions will be lifted,search,https://www.al-monitor.com/originals/2026/07/trump-says-us-will-lift-caatsa-sanctions-turkey-consider-f-35-sale
+2026-07-24,OPPOSITION_LEGAL,Özgür Özel and CHP deputies form a new party,partial,https://en.wikipedia.org/wiki/Republican_People's_Party_absolute_nullity_crisis

@@ -8,10 +8,11 @@ Read this first if you are picking up this work, with any tool or agent. Add a n
 |---|---|---|
 | Headline store | Append-only; runs when the daily job is run | `bronze_news_headlines`, `data/bronze/news.py` |
 | Keyword scoring and regimes | Research only | `scripts/agents/score_agentic_news_regimes.py`, `silver_news_regimes_daily` |
-| LLM labels | Shadow mode: stored, never used by a forecast | `agents/news_classifier.py`, `silver_news_llm_labels`, `agent_llm_runs` |
+| LLM labels (including political scores) | Shadow mode: stored, never used by a forecast | `agents/news_classifier.py`, `silver_news_llm_labels`, `agent_llm_runs` |
+| Political events | Calendar and event study; no forecast use | `config/political_events.csv`, `bronze_political_events`, D-018 |
 | Forecast gate | `flow_only` by default, for the 6 focus stocks | `models/three_forces_gate.py`, `config/agents.yaml` |
 | API and UI | Live | `GET /api/v1/tertip/news-regime`, `frontend/src/components/NewsRegimePanel.tsx` |
-| Daily schedule | **Not installed.** Run `scripts/agents/install_daily_schedule.sh` to enable it | Daily job section |
+| Daily schedule | Installed on the user's Mac, 20:00 local time. Machine-specific: run the installer on any other machine | Daily job section |
 | Gold rebuild | **Not run.** Served forecasts still come from the bundle built before these changes | D-012 |
 
 ## Switching provider
@@ -28,7 +29,7 @@ A provider must accept the prompt on stdin and print JSON. `structured_output_pa
 
 ## Daily job
 
-`scripts/agents/run_daily_news.sh` runs harvest, scoring and live-only labeling. `scripts/agents/install_daily_schedule.sh` installs it as a macOS launchd job at 20:00 local time; `--remove` uninstalls it. Until it is installed, each missed day can lose headlines from the point-in-time record. The installer itself has not been run yet. Logs go to `<DATA_DIR>/logs/agentic_news_daily.log`.
+`scripts/agents/run_daily_news.sh` runs harvest, scoring and live-only labeling. `scripts/agents/install_daily_schedule.sh` installs it as a macOS launchd job at 20:00 local time; `--remove` uninstalls it. The job runs only while the Mac is awake and logged in; missed days can lose headlines from the point-in-time record. Logs go to `<DATA_DIR>/logs/agentic_news_daily.log`.
 
 Newer headlines stay stored but count toward no session until `silver_daily_stock_summary` contains that session, so market data must keep loading.
 
@@ -94,9 +95,53 @@ On the other 23 stocks, mean returns after a bearish firing were above those sto
 ### D-013: Gate results are stored for display, not computed on request
 **Decision.** `experiment_agentic_3forces_news.py` writes `gold_agentic_gate_audit`. The API computes always-UP and always-DOWN on the same sessions. Only the 6 focus stocks have this track, and the panel says so for others.
 
+### D-014: Political news is collected and labeled, but not used in forecasts
+**Why.** The first 968 headlines had 0 on CHP, kayyum or İmamoğlu and 0 on Putin or Russia, although these events moved the market. **Decision.** Added 7 political and foreign-relations queries (scope `POLITICS`) and prompt `news_classifier_v2`, with `domestic_political_risk`, `domestic_political_relief`, `foreign_relations_tone` and `foreign_counterpart`. The old `v1` prompt stays in the repo because labels are keyed by prompt version. The D-009 promotion rule applies.
+
+### D-015: Political headlines stay out of keyword regimes
+**Why.** Words like "gözaltı" and "operasyon" are fund-crisis keywords, so a political arrest headline would raise the crisis score for every stock. **Decision.** Keyword scoring skips scope `POLITICS`. The panel still shows these headlines.
+
+### D-016: Every BIST 30 stock has its own query, and index news is market-wide
+**Why.** Most stocks shared grouped queries, and each query returns a limited number of results. `TRMET`, the 30th member, was missing. **Decision.**
+- Generate one query per stock from `STOCK_QUERY_NAMES`.
+- Add `MACRO` queries for BIST 30, BIST 50, BIST 100, XBANK and index-provider changes.
+- Pause 0.5 seconds between requests.
+
+About 23% of stock-query results did not name that stock (TRMET 95%, YKBNK 60%), so a stock headline now counts only if it names a stock. It is no longer treated as market-wide news. An article found by several queries counts once. Older `BIST30_*` group scopes remain in storage because the store is append-only.
+
+### D-017: Political events are selected by fixed type, not market reaction
+**Why.** Choosing events because the market moved would build in hindsight. **Decision.** `config/political_events.csv` includes these types only:
+- national and local elections
+- finance minister and central bank governor changes
+- legal action against top opposition figures, or trustees for major opposition bodies
+- the PKK process
+- in-person Erdoğan meetings with US and Russian presidents
+
+It excludes terror attacks and disasters. `verification` is `search` (date confirmed by a source), `partial` (source confirms the event, day from memory) or `memory`. The list is not guaranteed complete. An event counts as known only from the close of the next session, because dates have no reliable time.
+
+### D-018: Political event study: no usable rule yet, one lead to test
+**Evidence** (`scripts/experiments/experiment_political_events.py`, 29 events, BIST 30).
+- **Same-day impact is real:** İmamoğlu detention -8.90%; May 2026 CHP ruling about -5.8%, then +4.9% the next day.
+- **No average drift once known:** 5D mean +1.68% against +0.88% for all sessions (p=0.31), and sector baskets show no clear split. The ELECTION category reaches p=0.01-0.03, but with n=3 and about 24 category tests, it should not be trusted.
+- **Volatility barely rises:** mean absolute daily move is 1.44% after events and 1.58% after large reactions, against 1.40% for all sessions. This does not support widening bands, which was my initial expectation.
+- **Forecasts do not get worse:** hit rates after events against other sessions are 1D 57.2/52.2, 3D 54.0/56.0, 5D 63.8/54.2, 10D 65.2/57.0, 15D 63.0/63.5, 30D 68.5/66.7. Only a few events fall in this data, and rows overlap heavily, so do not read this as an improvement either.
+
+**Lead, not a result.** Large two-session moves around political events continued more than other large moves:
+
+| | n | Continued at 3D / 5D / 10D | Mean 5D after a drop | Mean 5D after a rise |
+|---|---|---|---|---|
+| Political | 14 (5 drops) | 71.4% / 85.7% / 42.9% | -1.54% | +3.17% |
+| Other | 241 (88 drops) | 54.8% / 57.7% / 50.6% | +1.42% | +1.49% |
+
+Only 14 events, several horizons were checked, and the effect is gone by 10D. Two entries also overlap: the Tianjin meeting's window contains the 2 September 2025 trustee ruling.
+
+**Decision.** Nothing changes in forecasts. Test this hypothesis on new events only: political selloffs do not mean-revert over 3-5 sessions the way ordinary selloffs do. Date-only timing also hides overnight and first-day moves, so the better test uses exact-time `LIVE` headlines as they accumulate.
+
 ## Open items
+
+- `config/instruments.yaml` has wrong names and sectors for `TRALT` (listed as a gold certificate, actually Türk Altın İşletmeleri, formerly KOZAL) and `TRMET` (listed as Tureks Turunç, actually TR Anadolu Metal, formerly KOZAA). Not changed, because this is pipeline reference data. Both codes changed on 2025-11-24.
+- `silver_daily_stock_summary` has `TRMET` only from 2026-09-01 (29 sessions) and `KOZAA` only until 2025-11-21. Until this is fixed, `TRMET` has no regime rows because extraction needs 60 sessions.
+- More events should be checked against the user's memory of market-moving events; that list is for checking completeness only.
 
 - A Gemini CLI is not installed, so `gemini_cli` is unverified.
 - `normalize_tr` does not fold all Turkish letters; aliases list both spellings where it matters.
-- The same article found by two queries counts twice in the daily intensity.
-- The `BIST30_STOCKS` list has 29 names.

@@ -16,6 +16,7 @@ import pandas as pd
 TRT = ZoneInfo("Europe/Istanbul")
 SESSION_CLOSE_TIME = time(18, 10)
 LIVE_COLLECTION_WINDOW_HOURS = 72
+POLITICS_SCOPE = "POLITICS"
 PRECISION_EXACT = "EXACT_SECOND_VERIFIED"
 PRECISION_DATE_ONLY = "DATE_ONLY_SHIFTED_T+1"
 
@@ -70,6 +71,11 @@ CREATE TABLE IF NOT EXISTS silver_news_llm_labels (
     labeled_at_trt TIMESTAMP NOT NULL,
     PRIMARY KEY (headline_id, prompt_version, provider, model)
 );
+
+ALTER TABLE silver_news_llm_labels ADD COLUMN IF NOT EXISTS domestic_political_risk DOUBLE PRECISION;
+ALTER TABLE silver_news_llm_labels ADD COLUMN IF NOT EXISTS domestic_political_relief DOUBLE PRECISION;
+ALTER TABLE silver_news_llm_labels ADD COLUMN IF NOT EXISTS foreign_relations_tone DOUBLE PRECISION;
+ALTER TABLE silver_news_llm_labels ADD COLUMN IF NOT EXISTS foreign_counterpart VARCHAR(16);
 
 CREATE TABLE IF NOT EXISTS agent_llm_runs (
     run_id VARCHAR(32) PRIMARY KEY,
@@ -126,7 +132,7 @@ STOCK_ALIASES: dict[str, tuple[str, ...]] = {
     "ENKAI": ("enkai", "enka insaat", "enka inşaat"),
     "EREGL": ("eregl", "erdemir", "eregli demir", "ereğli demir"),
     "FROTO": ("froto", "ford otosan", "ford otomotiv"),
-    "GARAN": ("garan", "garanti bbva", "garanti bankasi"),
+    "GARAN": ("garan", "garanti"),
     "GUBRF": ("gubrf", "gubre fabrikalari", "gübre fabrikalari"),
     "ISCTR": ("isctr", "is bankasi", "iş bankasi"),
     "KCHOL": ("kchol", "koc holding", "koç holding"),
@@ -134,14 +140,15 @@ STOCK_ALIASES: dict[str, tuple[str, ...]] = {
     "MGROS": ("mgros", "migros"),
     "PETKM": ("petkm", "petkim"),
     "PGSUS": ("pgsus", "pegasus"),
-    "SAHOL": ("sahol", "sabanci holding", "sabancı holding"),
+    "SAHOL": ("sahol", "sabanci"),
     "SASA": ("sasa", "sasa polyester"),
     "SISE": ("sise", "sisecam", "şişecam"),
     "TAVHL": ("tavhl", "tav havalimanlari"),
     "TCELL": ("tcell", "turkcell"),
-    "THYAO": ("thyao", "türk hava yollari", "turk hava yollari"),
+    "THYAO": ("thyao", "thy", "türk hava yollari", "turk hava yollari"),
     "TOASO": ("toaso", "tofas", "tofaş"),
-    "TRALT": ("tralt", "altin sertifikasi", "altın sertifikası"),
+    "TRALT": ("tralt", "kozal", "türk altin", "turk altin", "koza altin"),
+    "TRMET": ("trmet", "kozaa", "tr anadolu metal", "koza anadolu metal"),
     "TTKOM": ("ttkom", "türk telekom", "turk telekom"),
     "TUPRS": ("tuprs", "tupras", "tüpraş"),
     "VAKBN": ("vakbn", "vakifbank", "vakıfbank"),
