@@ -48,9 +48,13 @@ from mdk_trading_oracle.models.horizon_crowning import (  # noqa: E402
     month_starts,
 )
 from mdk_trading_oracle.models.news_layer import (  # noqa: E402
+    add_selection,
     load_layer_config,
+    load_stock_selection_config,
     predict_live,
+    raw_stock_signals,
     select_monthly,
+    stock_selection_score,
     walk_forward,
 )
 from mdk_trading_oracle.models.t1_forecast import T1Config, forecast_t1, prepare_feature_frame, t1_labels  # noqa: E402
@@ -85,6 +89,7 @@ LB_LABEL_OF = {lb: lbl for lbl, lb in LOOKBACKS}
 CANDIDATE_PATH = GOLD_BUNDLE_PATH.with_name("timestral_gold_bundle.candidate.json")
 LAYER_ROWS_PATH = GOLD_BUNDLE_PATH.with_name("layer_base_rows.parquet")
 LAYER_HISTORY_SESSIONS = 300
+SELECTION_CAP_MEDIANS = 2.0
 FOCUS_GROUP = {"ASELS", "AKBNK", "ISCTR", "GARAN", "YKBNK", "THYAO"}
 
 
@@ -282,7 +287,28 @@ def _prepare_symbol(sym: str, gate_mode: Any) -> dict[str, Any]:
     return {"df": df, "dates": dates, "latest_crowns": latest_crowns, "polc_track": polc_track, "ts_map": ts_map, "base_rows": base_rows}
 
 
-def _build_layer(prepared: dict[str, dict[str, Any]], cfg: dict[str, Any]) -> tuple[dict[tuple[str, str, str], tuple[float, bool]], dict[str, pd.DataFrame], dict[str, pd.DataFrame]]:
+def _build_selection(prepared: dict[str, dict[str, Any]]) -> tuple[dict[tuple[str, str, str], float], dict[tuple[str, str, str], float], dict[str, float]]:
+    """Per (stock, horizon, session): the selection score and the amount it adds. Per horizon: the size cap."""
+    weights = get_settings().load_yaml("agents.yaml").get("stock_selection_weights", {})
+    signals = pd.concat(
+        [raw_stock_signals(ctx["df"]).assign(symbol=sym, trade_date=ctx["dates"]) for sym, ctx in prepared.items()], ignore_index=True
+    )
+    rows = pd.DataFrame([r for ctx in prepared.values() for r in ctx["base_rows"]])
+    scores: dict[tuple[str, str, str], float] = {}
+    adds: dict[tuple[str, str, str], float] = {}
+    caps: dict[str, float] = {}
+    for h, spec in load_stock_selection_config().items():
+        score = stock_selection_score(signals, spec)
+        scale = float(rows.loc[rows["horizon"] == h, "pred"].abs().median())
+        caps[h] = SELECTION_CAP_MEDIANS * scale
+        for sym, td, value in zip(signals["symbol"], signals["trade_date"], score):
+            scores[(sym, h, td)] = float(value)
+            group = "focus" if sym in FOCUS_GROUP else "other"
+            adds[(sym, h, td)] = float(weights.get(group, {}).get(h, 0.0)) * scale * float(value)
+    return scores, adds, caps
+
+
+def _build_layer(prepared: dict[str, dict[str, Any]], cfg: dict[str, Any], scores: dict[tuple[str, str, str], float]) -> tuple[dict[tuple[str, str, str], tuple[float, bool]], dict[str, pd.DataFrame], dict[str, pd.DataFrame]]:
     """Walk the news layer forward. Returns per-row predictions, per-horizon training rows, and each stock's vectors."""
     if not cfg.get("enabled"):
         return {}, {}, {}
@@ -298,6 +324,7 @@ def _build_layer(prepared: dict[str, dict[str, Any]], cfg: dict[str, Any]) -> tu
     layer_preds: dict[tuple[str, str, str], tuple[float, bool]] = {}
     training: dict[Any, pd.DataFrame] = {}
     rows = rows[rows["has_timestral"]].assign(group=lambda x: x["symbol"].isin(FOCUS_GROUP))
+    rows["selection_score"] = [scores.get((s, h, d), 0.0) for s, h, d in zip(rows["symbol"], rows["horizon"], rows["trade_date"])]
     rows.to_parquet(LAYER_ROWS_PATH, index=False)  # Research on better layers starts from the production base.
     for h, spec in cfg.get("horizons", {}).items():
         # Stocks with very different forecasts do not share a layer, because it would learn the mix.
@@ -305,7 +332,8 @@ def _build_layer(prepared: dict[str, dict[str, Any]], cfg: dict[str, Any]) -> tu
         h_rows = rows[rows["horizon"] == h]
         if spec.get("shared_across_stocks"):
             training[(True, h)] = training[(False, h)] = h_rows
-            walked = walk_forward(h_rows, list(spec["columns"]), float(cfg["penalty"]), spec.get("shape"), horizon_deadband(h))
+            weight = float(get_settings().load_yaml("agents.yaml").get("stock_selection_weights", {}).get(f"{h}_on_layer", 0.0))
+            walked = walk_forward(h_rows, list(spec["columns"]), float(cfg["penalty"]), spec.get("shape"), horizon_deadband(h), weight)
             for r in walked.itertuples(index=False):
                 layer_preds[(r.symbol, h, r.trade_date)] = (float(r.layer_pred), bool(r.layer_active))
             continue
@@ -358,7 +386,12 @@ def build_bundle() -> None:
     layer_spec = layer_cfg.get("horizons", {}) if layer_cfg.get("enabled") else {}
     build_news_vector_cache(STOCKS)
     prepared = {sym: _prepare_symbol(sym, gate_mode) for sym in STOCKS}
-    layer_preds, layer_training, layer_vectors = _build_layer(prepared, layer_cfg)
+    selection_scores, selection_adds, selection_caps = _build_selection(prepared)
+    # 1D applies selection on the layer's estimate; the other horizons build it into the base forecast.
+    for ctx in prepared.values():
+        for r in ctx["base_rows"]:
+            r["pred"] = add_selection(r["pred"], selection_adds.get((r["symbol"], r["horizon"], r["trade_date"]), 0.0), selection_caps.get(r["horizon"], 0.0))
+    layer_preds, layer_training, layer_vectors = _build_layer(prepared, layer_cfg, selection_scores)
     _report_layer(prepared, layer_preds)
 
     for sym in STOCKS:
@@ -395,9 +428,10 @@ def build_bundle() -> None:
                 polc_pred = float(r.pred)
                 ts_row = ts_map.get((h, td))
                 if ts_row is not None:
-                    p_sized, p_raw = _blend(polc_pred, ts_row, sym, h, gate_mode)
-                    pred_ret = round(float(p_sized), 2)
-                    hit_val = check_horizon_hit(float(p_raw), act_ret, h)
+                    p_sized, _ = _blend(polc_pred, ts_row, sym, h, gate_mode)
+                    p_selected = add_selection(float(p_sized), selection_adds.get((sym, h, td), 0.0), selection_caps.get(h, 0.0))
+                    pred_ret = round(p_selected, 2)
+                    hit_val = check_horizon_hit(p_selected, act_ret, h)
                 else:
                     pred_ret = round(polc_pred, 2)
                     hit_val = bool(r.is_hit)
@@ -471,11 +505,12 @@ def build_bundle() -> None:
 
             if ts_live is not None:
                 p_sized_live, _ = _blend(polc_live_ret, ts_live, sym, h, gate_mode)
+                p_sized_live = add_selection(p_sized_live, selection_adds.get((sym, h, as_of_date), 0.0), selection_caps.get(h, 0.0))
                 layer_rows = layer_training.get((sym in FOCUS_GROUP, h))
                 in_month = [v for k, v in layer_preds.items() if k[0] == sym and k[1] == h and k[2][:7] == as_of_date[:7]]
                 if layer_rows is not None and as_of_date in layer_vectors[sym].index and in_month and in_month[-1][1]:
-                    live_row = layer_vectors[sym].loc[[as_of_date]].assign(pred=p_sized_live)
-                    p_sized_live = float(predict_live(layer_rows, live_row, list(layer_spec[h]["columns"]), float(layer_cfg["penalty"]), as_of_date, layer_spec[h].get("shape"), horizon_deadband(h))[0])
+                    live_row = layer_vectors[sym].loc[[as_of_date]].assign(pred=p_sized_live, selection_score=selection_scores.get((sym, h, as_of_date), 0.0))
+                    p_sized_live = float(predict_live(layer_rows, live_row, list(layer_spec[h]["columns"]), float(layer_cfg["penalty"]), as_of_date, layer_spec[h].get("shape"), horizon_deadband(h), float(get_settings().load_yaml("agents.yaml").get("stock_selection_weights", {}).get(f"{h}_on_layer", 0.0)))[0])
                 pred_live = round(float(p_sized_live), 2)
                 p_low = round(current_price * (1.0 + float(ts_live["q05"]) / 100.0), 2)
                 p_high = round(current_price * (1.0 + float(ts_live["q95"]) / 100.0), 2)

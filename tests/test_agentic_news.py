@@ -253,7 +253,7 @@ def test_political_event_calendar_is_valid() -> None:
 
 def test_political_headlines_stay_out_of_keyword_regimes() -> None:
     source = (Path(__file__).parents[1] / "scripts" / "agents" / "score_agentic_news_regimes.py").read_text(encoding="utf-8")
-    assert 'df_news[df_news["scope"] != POLITICS_SCOPE]' in source
+    assert '~df_news["scope"].isin([POLITICS_SCOPE, INTERNATIONAL_SCOPE])' in source
 
 
 def test_political_vectors_cannot_see_later_events() -> None:
@@ -346,3 +346,29 @@ def test_monthly_selection_cannot_see_the_month_it_chooses_for() -> None:
     a = base[base["trade_date"].str[:7] == month].sort_values(["symbol", "trade_date"])["use_layer"].to_numpy()
     b = other[other["trade_date"].str[:7] == month].sort_values(["symbol", "trade_date"])["use_layer"].to_numpy()
     assert (a == b).all()
+
+
+def test_stock_selection_score_is_cross_sectional_and_causal() -> None:
+    import pandas as pd
+
+    from mdk_trading_oracle.models.news_layer import raw_stock_signals, stock_selection_score
+
+    rows = pd.DataFrame({
+        "trade_date": ["d1", "d1", "d1", "d2", "d2", "d2"],
+        "kamu_cost": [1.0, 2.0, 3.0, 5.0, 5.0, 5.0],
+        "ret_5d": [3.0, 2.0, 1.0, np.nan, 1.0, 2.0],
+    })
+    score = stock_selection_score(rows, {"kamu_cost": 1, "ret_5d": -1})
+    assert score.iloc[2] > score.iloc[1] > score.iloc[0]
+    assert np.isclose(score.iloc[:3].mean(), 0.0)
+    assert np.isfinite(score).all()
+
+    n = 40
+    frame = pd.DataFrame({
+        "total_turnover_tl": np.full(n, 100.0), "mlb_flow": np.arange(n, dtype=float), "mlb_w5_flow": np.ones(n),
+        "kamu_flow": np.ones(n), "feat_kamu_cost_spread_pct": np.ones(n), "feat_big5_cost_spread_pct": np.ones(n),
+        "adj_close_price": 100.0 + np.arange(n, dtype=float),
+    })
+    changed = frame.copy()
+    changed.loc[30:, ["mlb_flow", "adj_close_price"]] = 999.0
+    pd.testing.assert_frame_equal(raw_stock_signals(frame).iloc[:30], raw_stock_signals(changed).iloc[:30])

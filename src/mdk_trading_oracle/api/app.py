@@ -2299,7 +2299,7 @@ def get_news_regime_endpoint(
         relevant = [
             row
             for row in mapped.to_dict("records")
-            if row["scope"] in ("MACRO", "POLITICS") or sym in detect_explicit_title_stocks(str(row["title"]))
+            if row["scope"] in ("MACRO", "POLITICS", "INTL") or sym in detect_explicit_title_stocks(str(row["title"]))
         ]
         relevant.sort(key=lambda x: x["published_at_trt"], reverse=True)
         headlines = [

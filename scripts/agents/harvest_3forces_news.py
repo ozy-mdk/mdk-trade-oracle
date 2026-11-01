@@ -27,6 +27,7 @@ import pandas as pd
 
 from mdk_trading_oracle.core.db import PostgresManager
 from mdk_trading_oracle.data.bronze.news import (
+    INTERNATIONAL_SCOPE,
     PRECISION_DATE_ONLY,
     PRECISION_EXACT,
     TRT,
@@ -105,6 +106,23 @@ NEWS_QUERIES: list[tuple[str, str, str]] = [
 ]
 
 
+# International coverage, in the outlets foreign investors read. Stored as its own channel (D-027).
+INTERNATIONAL_QUERIES: list[tuple[str, str, str]] = [
+    ("INTL_FT", "site:ft.com Turkey OR Turkish", "en"),
+    ("INTL_REUTERS", "site:reuters.com Turkey OR Turkish OR Erdogan", "en"),
+    ("INTL_BLOOMBERG", "site:bloomberg.com Turkey OR Turkish OR Erdogan", "en"),
+    ("INTL_WSJ", "site:wsj.com Turkey OR Erdogan", "en"),
+    ("INTL_ECONOMIST", "site:economist.com Turkey OR Erdogan", "en"),
+    ("INTL_AP_BBC", "site:apnews.com OR site:bbc.com Turkey Erdogan", "en"),
+    ("INTL_MARKETS", "Turkey stocks OR Turkish lira OR Borsa Istanbul foreign investors", "en"),
+    ("INTL_POLITICS", "Turkey opposition Imamoglu OR CHP court OR Erdogan crackdown", "en"),
+    ("INTL_US_RUSSIA", "Erdogan Trump OR Erdogan Putin OR Turkey sanctions OR Turkey S-400", "en"),
+    ("INTL_SPIEGEL", "site:spiegel.de Türkei OR Erdogan", "de"),
+    ("INTL_DE_PRESS", "site:handelsblatt.com OR site:faz.net Türkei Erdogan", "de"),
+    ("INTL_MONITOR", "site:al-monitor.com OR site:turkishminute.com Turkey economy OR opposition", "en"),
+]
+FEED_EDITIONS = {"tr": "hl=tr&gl=TR&ceid=TR:tr", "en": "hl=en-US&gl=US&ceid=US:en", "de": "hl=de&gl=DE&ceid=DE:de"}
+
 NEWS_QUERIES += [
     (sym, "STOCK_NEWS", f'{sym} hisse OR "{STOCK_QUERY_NAMES[sym]}" hisse OR "{STOCK_QUERY_NAMES[sym]}" KAP')
     for sym in BIST30_STOCKS
@@ -116,8 +134,10 @@ def harvest_google_news_rss() -> tuple[pd.DataFrame, int]:
     rows: list[dict[str, Any]] = []
     failures = 0
 
-    for scope, category, query in NEWS_QUERIES:
-        url = f"https://news.google.com/rss/search?q={urllib.parse.quote(query)}&hl=tr&gl=TR&ceid=TR:tr"
+    feeds = [(scope, category, query, "tr") for scope, category, query in NEWS_QUERIES]
+    feeds += [(INTERNATIONAL_SCOPE, category, query, edition) for category, query, edition in INTERNATIONAL_QUERIES]
+    for scope, category, query, edition in feeds:
+        url = f"https://news.google.com/rss/search?q={urllib.parse.quote(query)}&{FEED_EDITIONS[edition]}"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         try:
             xml_bytes = urllib.request.urlopen(req, timeout=12).read()
@@ -262,11 +282,12 @@ def main() -> None:
     if args.seed_from_parquet:
         print(f"Seeded {seed_from_parquet(db)} legacy headlines as BACKFILL", flush=True)
 
+    total_queries = len(NEWS_QUERIES) + len(INTERNATIONAL_QUERIES)
     df_news, failures = harvest_google_news_rss()
     new_count = upsert_headlines(db, df_news.to_dict("records"), now_trt()) if not df_news.empty else 0
     total = db.query_df("SELECT count(*) AS n FROM bronze_news_headlines")["n"].iloc[0]
-    print(f"Fetched {len(df_news)} items, {new_count} new, {total} stored, {failures}/{len(NEWS_QUERIES)} queries failed", flush=True)
-    if failures == len(NEWS_QUERIES):
+    print(f"Fetched {len(df_news)} items, {new_count} new, {total} stored, {failures}/{total_queries} queries failed", flush=True)
+    if failures == total_queries:
         print("[ERROR] Every RSS query failed", file=sys.stderr)
         sys.exit(1)
 

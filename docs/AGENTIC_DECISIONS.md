@@ -13,7 +13,7 @@ Read this first if you are picking up this work, with any tool or agent. Add a n
 | Forecast gate | `flow_only` is live for the 6 focus stocks | `models/three_forces_gate.py`, `config/agents.yaml` |
 | API and UI | Live | `GET /api/v1/tertip/news-regime`, `frontend/src/components/NewsRegimePanel.tsx` |
 | Daily schedule | Installed on the user's Mac, 20:00 local time. Machine-specific: run the installer on any other machine | Daily job section |
-| Published forecasts | All 29 stocks with research frames: shared 1D market-stress layer, size-only layer at 5D-15D, political sets in 15D and 30D crowning (7 stocks so far), news gate at 5D and 10D for the focus 6 | D-023 to D-026 |
+| Published forecasts | All 29 stocks with research frames: 1D market-stress layer with stock selection, stock selection at all horizons, size-only layer at 5D-15D, political sets in 15D and 30D crowning (7 stocks so far), news gate at 5D and 10D for the focus 6 | D-023 to D-027 |
 
 ## Switching provider
 
@@ -318,11 +318,42 @@ The blend gives Policy C only part of the signal, so these gains are much smalle
 3. Use each stock's estimated news sensitivity as a feature.
 4. Feed news to the market basket forecast, then let each stock's market sensitivity carry it.
 
+### D-027: Stock selection, market calls and international news
+**The problem.** The shared 1D layer became one market call: 67% of sessions had at least 90% of stocks pointing the same way, against 0% without it and 17% in reality. The base forecast's ability to rank stocks at 1D was also close to zero (daily rank correlation +0.017), against +0.113 at 15D and +0.067 at 10D. Each stock's model trains on its own history, so it cannot learn "this stock against the others".
+
+**Signals that rank stocks.** Daily rank correlation with stock-relative returns, before and within the last 90 sessions, signals measured on their own:
+- KAMU cost spread is positive at every horizon: 3D +0.026/+0.062, 15D +0.082/+0.058, 30D +0.138/+0.068.
+- BofA flow at 1D: same-day +0.055/+0.025, window 5 +0.038/+0.037.
+- 5-day return is negative at most horizons (short-term reversal).
+
+**Shipped.** `stock_selection` in `config/agents.yaml` z-scores signals across stocks each session with equal weight; signs were read from both periods, so there is some hindsight. `stock_selection_weights` sets the amount by group. It is capped at twice the horizon's median forecast (or the base size if larger), because uncapped it produced 30D forecasts above +30%. At 1D it is added to the news layer's estimate, cutting one-way sessions from 67% to about 33%.
+
+| Published, focus 6 | 1D | 3D | 5D | 10D | 15D | 30D |
+|---|---|---|---|---|---|---|
+| Before D-027 | 57.2 | 60.4 | 62.2 | 68.9 | 72.2 | 71.5 |
+| After | **57.6** | **60.6** | 62.2 | **69.3** | 72.2 | **71.7** |
+
+| Published, other stocks | 1D | 3D | 5D | 10D | 15D | 30D |
+|---|---|---|---|---|---|---|
+| Before D-027 | 54.9 | 53.9 | 55.7 | 51.3 | 57.9 | 51.7 |
+| After | **56.2** | 53.7 | 55.6 | **51.7** | 57.3 | **53.1** |
+
+Error at the other stocks: 10D 7.39 to 6.11, 15D 8.08 to 7.57, 3D 4.14 to 4.40. On 2026-10-23 all 29 live 1D forecasts are still negative, because the market call that day is strong; they now differ in size.
+
+**International news.** Added 12 queries (FT, Reuters, Bloomberg, WSJ, The Economist, AP/BBC, Spiegel, Handelsblatt/FAZ, Al-Monitor/Turkish Minute and topic searches), scope `INTL`, Google News English and German editions. They are excluded from Turkish keyword scoring and are filtered to headlines about Turkey for research, because for example Spiegel returns football. 438 are about Turkey, with coverage on 54 of the last 90 sessions.
+
+In the real 1D layer (LAST-90 / PRE-90): live domestic 56.7/51.2, plus international politics 53.8/54.5, plus international geopolitics 55.8/52.4, plus domestic-international gap 56.4/51.8. No version improves both periods, so the domestic layer stays. Collection continues. Re-test as coverage grows.
+
+**Research caveat.** `layer_base_rows.parquet` now includes the selection amount in `pred`, so `experiment_stock_selection.py` would double count it if re-run on those rows.
+
+**Next.** `scripts/agents/label_sector_impact.py` scores each headline's effect on each sector (`silver_news_sector_impact`). Test those scores as sector-specific vectors. Then: overnight news using exact publish times, and the political tournament for the other 22 stocks when it finishes.
+
 ## Open items
 
 - `config/instruments.yaml` has wrong names and sectors for `TRALT` (listed as a gold certificate, actually Türk Altın İşletmeleri, formerly KOZAL) and `TRMET` (listed as Tureks Turunç, actually TR Anadolu Metal, formerly KOZAA). Not changed, because this is pipeline reference data. Both codes changed on 2025-11-24.
 - `silver_daily_stock_summary` has `TRMET` only from 2026-09-01 (29 sessions) and `KOZAA` only until 2025-11-21. Until this is fixed, `TRMET` has no regime rows because extraction needs 60 sessions.
 - More events should be checked against the user's memory of market-moving events; that list is for checking completeness only.
+- Market data after 2026-10-23 arrives later. When it does: load it, rebuild silver and frames, rebuild and publish the bundle.
 
 - A Gemini CLI is not installed, so `gemini_cli` is unverified.
 - `normalize_tr` does not fold all Turkish letters; aliases list both spellings where it matters.

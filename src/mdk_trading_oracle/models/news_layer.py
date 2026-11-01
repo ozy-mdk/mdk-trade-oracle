@@ -56,8 +56,13 @@ def first_trading_days(dates: list[str]) -> list[str]:
     return sorted(seen.values())
 
 
-def walk_forward(rows: pd.DataFrame, columns: list[str], penalty: float, shape: str | None = None, deadband: float = 0.25) -> pd.DataFrame:
-    """Add `layer_pred` and `layer_active` to one horizon's rows. Months without enough history keep the base forecast."""
+def walk_forward(
+    rows: pd.DataFrame, columns: list[str], penalty: float, shape: str | None = None, deadband: float = 0.25, selection_weight: float = 0.0
+) -> pd.DataFrame:
+    """Add `layer_pred` and `layer_active` to one horizon's rows. Months without enough history keep the base forecast.
+
+    `selection_weight` adds the rows' `selection_score` to the layer's estimate, scaled by the typical estimate in training.
+    """
     crowns = first_trading_days(rows["trade_date"].unique().tolist())
     parts = []
     for i, crown in enumerate(crowns):
@@ -70,6 +75,9 @@ def walk_forward(rows: pd.DataFrame, columns: list[str], penalty: float, shape: 
             parts.append(test.assign(layer_pred=test["pred"], layer_active=False))
         else:
             layer = fit_residual(train, test, columns, penalty)
+            if selection_weight:
+                scale = float(np.median(np.abs(fit_residual(train, train, columns, penalty))))
+                layer = layer + selection_weight * scale * test["selection_score"].to_numpy(float)
             parts.append(test.assign(layer_pred=shape_forecast(layer, test["pred"].to_numpy(float), shape, deadband), layer_active=True))
     return pd.concat(parts, ignore_index=True)
 
@@ -102,14 +110,62 @@ def select_monthly(rows: pd.DataFrame, check_hit: Any, trailing_sessions: int = 
 
 
 def predict_live(
-    rows: pd.DataFrame, live: pd.DataFrame, columns: list[str], penalty: float, as_of: str, shape: str | None = None, deadband: float = 0.25
+    rows: pd.DataFrame,
+    live: pd.DataFrame,
+    columns: list[str],
+    penalty: float,
+    as_of: str,
+    shape: str | None = None,
+    deadband: float = 0.25,
+    selection_weight: float = 0.0,
 ) -> np.ndarray:
     """Live forecast with the current month's layer, trained on outcomes realized before that month began."""
     crown = first_trading_days([*rows["trade_date"].unique().tolist(), as_of])[-1]
     train = rows[rows["target_date_end"] < crown]
     if len(train) < MIN_TRAIN_ROWS:
         return live["pred"].to_numpy(float)
-    return shape_forecast(fit_residual(train, live, columns, penalty), live["pred"].to_numpy(float), shape, deadband)
+    layer = fit_residual(train, live, columns, penalty)
+    if selection_weight:
+        scale = float(np.median(np.abs(fit_residual(train, train, columns, penalty))))
+        layer = layer + selection_weight * scale * live["selection_score"].to_numpy(float)
+    return shape_forecast(layer, live["pred"].to_numpy(float), shape, deadband)
+
+
+def load_stock_selection_config() -> dict[str, dict[str, int]]:
+    return get_settings().load_yaml("agents.yaml").get("stock_selection", {})
+
+
+def stock_selection_score(rows: pd.DataFrame, signals: dict[str, int]) -> pd.Series:
+    """Equal-weight score from signals z-scored across stocks in each session. Missing values score 0."""
+    grouped = rows.groupby("trade_date")
+    parts = []
+    for name, sign in signals.items():
+        z = (rows[name] - grouped[name].transform("mean")) / grouped[name].transform("std").replace(0.0, np.nan)
+        parts.append(z.clip(-CLIP_Z, CLIP_Z).fillna(0.0) * float(sign))
+    return sum(parts) / len(parts)
+
+
+def raw_stock_signals(frame: pd.DataFrame) -> pd.DataFrame:
+    """Selection signals for one stock's research frame, each known at that session's close."""
+    turnover = frame["total_turnover_tl"].clip(lower=1.0)
+    out = pd.DataFrame(index=frame.index)
+    out["mlb_1d"] = frame["mlb_flow"] / turnover * 100.0
+    out["mlb_w5_1d"] = frame["mlb_w5_flow"] / turnover * 100.0
+    out["mlb_3d"] = out["mlb_1d"].rolling(3).mean()
+    out["kamu_10d"] = (frame["kamu_flow"] / turnover * 100.0).rolling(10).mean()
+    out["kamu_cost"] = frame["feat_kamu_cost_spread_pct"]
+    out["big5_cost"] = frame["feat_big5_cost_spread_pct"]
+    px = frame["adj_close_price"]
+    out["ret_1d"] = px.pct_change() * 100.0
+    out["ret_5d"] = px.pct_change(5) * 100.0
+    return out
+
+
+def add_selection(pred: float, add: float, cap: float) -> float:
+    """Add the selection amount, without letting it push a forecast past `cap` or past the base size if that is larger."""
+    value = pred + add
+    limit = max(abs(pred), cap)
+    return float(np.sign(value) * min(abs(value), limit))
 
 
 def load_router_config() -> dict[str, Any]:

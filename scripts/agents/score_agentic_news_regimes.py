@@ -34,6 +34,7 @@ import pandas as pd
 
 from mdk_trading_oracle.core.db import PostgresManager
 from mdk_trading_oracle.data.bronze.news import (
+    INTERNATIONAL_SCOPE,
     POLITICS_SCOPE,
     detect_explicit_title_stocks,
     ensure_news_tables,
@@ -329,7 +330,8 @@ def build_agentic_news_regimes(db: Any) -> tuple[pd.DataFrame, pd.DataFrame]:
 
     df_news = load_headlines_with_sessions(db, load_trading_dates(db))
     # Political headlines use words like "gözaltı" that would falsely fire the fund-crisis keywords.
-    df_news = df_news[df_news["scope"] != POLITICS_SCOPE]
+    # International headlines are not Turkish, so the Turkish keyword lists cannot read them.
+    df_news = df_news[~df_news["scope"].isin([POLITICS_SCOPE, INTERNATIONAL_SCOPE])]
     # One article found by several queries must count once. MACRO and stock scopes sort ahead of older group scopes.
     df_news = (
         df_news.assign(_title_key=df_news["title"].map(normalize_tr), _is_group=df_news["scope"].str.startswith("BIST30_"))

@@ -20,7 +20,7 @@ forecast_layer:
     focus: {default: flow_only, 5d: flow_news, 10d: flow_news}
     other: {default: "off"}
   penalty: 300.0
-  keep_live: [[other, "10d"], [other, "15d"]]
+  keep_live: []
   horizons:
     # direction: layer's call with half the base size, so ranking still works.
     # size: base call, layer's size, which lowers error without changing direction.
@@ -35,6 +35,22 @@ forecast_layer:
       shape: size
     10d: *foreign_surprise
     15d: *foreign_surprise
+
+# Cross-sectional stock-selection signals: name and sign per horizon, equal weight, z-scored across stocks each session.
+stock_selection:
+  1d: {mlb_1d: 1, mlb_w5_1d: 1, kamu_cost: 1, ret_5d: -1}
+  3d: {kamu_cost: 1, mlb_3d: -1, ret_1d: -1, ret_5d: -1}
+  5d: {kamu_cost: 1, kamu_10d: 1, ret_5d: -1}
+  10d: {kamu_cost: 1, big5_cost: -1}
+  15d: {kamu_cost: 1, big5_cost: -1, ret_5d: -1}
+  30d: {kamu_cost: 1, big5_cost: -1, ret_5d: -1, ret_1d: -1}
+
+# How much of the selection score is added: fraction of the horizon's median forecast size, per stock group.
+# 1D adds it to the news layer's estimate, with its own scale, so stocks differ on the same market call.
+stock_selection_weights:
+  focus: {3d: 0.5, 5d: 0.5, 10d: 0.5, 15d: 0.25, 30d: 0.5}
+  other: {3d: 2.0, 5d: 0.5, 10d: 2.0, 15d: 2.0, 30d: 2.0}
+  1d_on_layer: 3.0
 
 # Monthly crowning of a news signal per sector and horizon (models/news_layer.py, D-026).
 news_router:
