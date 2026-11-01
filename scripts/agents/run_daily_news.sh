@@ -12,4 +12,5 @@ echo "=== $(TZ=Europe/Istanbul date '+%Y-%m-%d %H:%M:%S') TRT ==="
 .venv/bin/python -W ignore scripts/agents/harvest_3forces_news.py
 .venv/bin/python -W ignore scripts/agents/score_agentic_news_regimes.py
 .venv/bin/python -W ignore scripts/agents/label_news_shadow.py --live-only
+.venv/bin/python -W ignore scripts/agents/label_sector_impact.py
 .venv/bin/python -W ignore scripts/agents/shadow_news_forecasts.py

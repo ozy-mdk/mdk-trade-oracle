@@ -38,7 +38,7 @@ forecast_layer:
 
 # Cross-sectional stock-selection signals: name and sign per horizon, equal weight, z-scored across stocks each session.
 stock_selection:
-  1d: {mlb_1d: 1, mlb_w5_1d: 1, kamu_cost: 1, ret_5d: -1}
+  1d: {mlb_1d: 1, mlb_w5_1d: 1, kamu_cost: 1, ret_5d: -1, sector_domestic_ewm5: -1, sector_intl_surprise: -1}
   3d: {kamu_cost: 1, mlb_3d: -1, ret_1d: -1, ret_5d: -1}
   5d: {kamu_cost: 1, kamu_10d: 1, ret_5d: -1}
   10d: {kamu_cost: 1, big5_cost: -1}
@@ -51,6 +51,11 @@ stock_selection_weights:
   focus: {3d: 0.5, 5d: 0.5, 10d: 0.5, 15d: 0.25, 30d: 0.5}
   other: {3d: 2.0, 5d: 0.5, 10d: 2.0, 15d: 2.0, 30d: 2.0}
   1d_on_layer: 3.0
+
+# Extra contrarian sector-news selection for the other stocks: sectors with good press lag afterward (D-028).
+sector_news_selection:
+  3d: {signal: sector_intl_surprise, sign: -1, weight: 2.0}
+  10d: {signal: sector_domestic_ewm5, sign: -1, weight: 2.0}
 
 # Monthly crowning of a news signal per sector and horizon (models/news_layer.py, D-026).
 news_router:

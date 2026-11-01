@@ -69,6 +69,7 @@ from mdk_trading_oracle.models.timestral_forecaster import (  # noqa: E402
     format_hybrid_champion_name,
     horizon_deadband,
 )
+from scripts.experiments.experiment_sector_impact_vectors import SECTOR_OF, sector_frames  # noqa: E402
 from scripts.experiments.experiment_timestral_news_covariates import build_covariates, load_frame  # noqa: E402
 from scripts.experiments.tournament_variants import (  # noqa: E402
     EVENT_COLS,
@@ -293,6 +294,12 @@ def _build_selection(prepared: dict[str, dict[str, Any]]) -> tuple[dict[tuple[st
     signals = pd.concat(
         [raw_stock_signals(ctx["df"]).assign(symbol=sym, trade_date=ctx["dates"]) for sym, ctx in prepared.items()], ignore_index=True
     )
+    db = PostgresManager()
+    frames = sector_frames(db, load_trading_dates(db), verbose=False)
+    for name, column in (("domestic_ewm5", "sector_domestic_ewm5"), ("intl_surprise", "sector_intl_surprise")):
+        long = frames[name].rename_axis("trade_date").reset_index().melt("trade_date", var_name="sector", value_name=column)
+        signals = signals.assign(sector=signals["symbol"].map(SECTOR_OF)).merge(long, on=["trade_date", "sector"], how="left").drop(columns="sector")
+    extras = get_settings().load_yaml("agents.yaml").get("sector_news_selection", {})
     rows = pd.DataFrame([r for ctx in prepared.values() for r in ctx["base_rows"]])
     scores: dict[tuple[str, str, str], float] = {}
     adds: dict[tuple[str, str, str], float] = {}
@@ -305,6 +312,11 @@ def _build_selection(prepared: dict[str, dict[str, Any]]) -> tuple[dict[tuple[st
             scores[(sym, h, td)] = float(value)
             group = "focus" if sym in FOCUS_GROUP else "other"
             adds[(sym, h, td)] = float(weights.get(group, {}).get(h, 0.0)) * scale * float(value)
+        if h in extras:
+            extra = stock_selection_score(signals, {extras[h]["signal"]: int(extras[h]["sign"])})
+            for sym, td, value in zip(signals["symbol"], signals["trade_date"], extra):
+                if sym not in FOCUS_GROUP:
+                    adds[(sym, h, td)] += float(extras[h]["weight"]) * scale * float(value)
     return scores, adds, caps
 
 

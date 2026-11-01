@@ -348,6 +348,24 @@ In the real 1D layer (LAST-90 / PRE-90): live domestic 56.7/51.2, plus internati
 
 **Next.** `scripts/agents/label_sector_impact.py` scores each headline's effect on each sector (`silver_news_sector_impact`). Test those scores as sector-specific vectors. Then: overnight news using exact publish times, and the political tournament for the other 22 stocks when it finishes.
 
+### D-028: Per-sector news scores, used as a contrarian signal
+**Setup.** `scripts/agents/label_sector_impact.py` asks the LLM how each headline affects each of 10 sectors, sending headline text only. Scores read sensibly: an Aselsan contract +0.9 for defense, a US Senate sanctions vote -0.6 for defense, a selloff tied to the Iran crisis -0.7 for aviation. 62% of headlines affect at least one sector. The daily job now runs this.
+
+**Finding.** `scripts/experiments/experiment_sector_impact_vectors.py`: each stock reads its own sector's score. The effect is negative: sectors with good press lag other sectors afterward. Decayed domestic scores, before / within the last 90 sessions: 1D -0.027/-0.066, 3D -0.053/-0.109, 5D -0.077/-0.105, 10D -0.099/-0.117, 15D -0.120/-0.080. International surprise is also negative at 1D-15D. The cause is not established; the news may already be priced in, or domestic coverage may lean positive. The ranking compares only 10 sector scores each session, so a few sectors can drive it.
+
+**Shipped.**
+- At 1D, for all stocks, `stock_selection` adds both as negative signals.
+- For other stocks, `sector_news_selection` adds them at 3D (international surprise) and 10D (decayed domestic).
+
+| Published | Before | After |
+|---|---|---|
+| Focus 6, 1D | 57.6 | **58.0** |
+| Other stocks, 1D | 56.2 | **56.5** |
+| Other stocks, 3D | 54.1 | **55.4** (error 4.44 to 4.72) |
+| Other stocks, 10D | 51.5 | **53.5** (error 6.27 to 6.19) |
+
+11 of the other 23 stocks now beat both constants at 10D. These signals and horizons were picked from 54 combinations after seeing both periods, so expect some overstatement until new sessions confirm them.
+
 ## Open items
 
 - `config/instruments.yaml` has wrong names and sectors for `TRALT` (listed as a gold certificate, actually Türk Altın İşletmeleri, formerly KOZAL) and `TRMET` (listed as Tureks Turunç, actually TR Anadolu Metal, formerly KOZAA). Not changed, because this is pipeline reference data. Both codes changed on 2025-11-24.
