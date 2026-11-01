@@ -37,6 +37,7 @@ from scripts.experiments.experiment_timestral_news_covariates import (
     KEYWORD_COLS,
     LLM_COLS,
     POLITICAL_COLS,
+    SIGNED_COLS,
     STEP_INDEX,
     build_covariates,
     hybrid_hits,
@@ -59,6 +60,10 @@ FEATURE_SETS = {
     "political_reaction_only": ["event_reaction_pct"],
     "political_domestic": ["event_election", "event_econ_management", "event_opposition_legal", "event_peace_process"],
     "political_foreign": ["event_leader_us", "event_leader_russia"],
+    "signed": SIGNED_COLS,
+    "signed_foreign": ["signed_us", "signed_russia", "contact_us", "contact_russia"],
+    "signed_domestic": ["signed_risk", "signed_relief"],
+    "political_plus_signed": [*POLITICAL_COLS, *SIGNED_COLS],
 }
 SHUFFLED_SETS = ("political", "llm", "all")
 MIN_TRAIN_ROWS = 300
@@ -255,11 +260,11 @@ def report(name: str, stats: dict) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--placebo", nargs=2, metavar=("KIND", "FEATURES"), help="Run only the many-shuffle test")
-    ap.add_argument("--raw-scale", action="store_true", help="Skip the rolling scale")
+    ap.add_argument("--rolling-scale", action="store_true", help="Scale vectors on a trailing window first")
     args = ap.parse_args()
     df = load_base_table()
-    vector_cols = [*FLOW_COLS, *KEYWORD_COLS, *LLM_COLS, *POLITICAL_COLS]
-    if not args.raw_scale:
+    vector_cols = [*FLOW_COLS, *KEYWORD_COLS, *LLM_COLS, *POLITICAL_COLS, *SIGNED_COLS]
+    if args.rolling_scale:
         df = rolling_scale(df, vector_cols)
     if args.placebo:
         placebo_test(df, args.placebo[0], args.placebo[1], SELECTED_HORIZONS)

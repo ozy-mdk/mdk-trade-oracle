@@ -1,0 +1,40 @@
+event_date,description,domestic_political_risk,domestic_political_relief,foreign_relations_tone,foreign_counterpart,provider,model,prompt_version
+2022-06-28,Erdoğan-Biden meeting at NATO Madrid summit,0.0,0.0,0.0,US,claude_cli,haiku,news_classifier_v2
+2022-07-19,Erdoğan-Putin meeting in Tehran,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2022-08-05,Erdoğan-Putin meeting in Sochi,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2022-09-29,Erdoğan-Putin phone call on energy cooperation and Akkuyu,0.0,0.0,0.3,RUSSIA,claude_cli,haiku,news_classifier_v2
+2022-10-13,Erdoğan-Putin meeting in Astana,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2022-11-01,Erdoğan-Putin phone call on the Ukraine war and grain shipments,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2022-11-18,Erdoğan-Putin phone call on the grain corridor and gas hub,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2022-12-11,Erdoğan-Putin phone call on the Turkish gas hub,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2022-12-14,İmamoğlu sentenced and banned from politics by first-instance court,0.9,0.0,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2023-02-24,Erdoğan-Putin phone call,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2023-04-27,Erdoğan-Putin phone call before the Akkuyu inauguration,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2023-05-14,Presidential and parliamentary election first round,0.1,0.0,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2023-05-28,Presidential election runoff,0.1,0.0,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2023-06-03,New cabinet with Mehmet Şimşek as finance minister,0.0,0.2,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2023-07-11,Erdoğan-Biden meeting at NATO Vilnius summit,0.0,0.0,0.0,US,claude_cli,haiku,news_classifier_v2
+2023-09-04,Erdoğan-Putin meeting in Sochi,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2024-02-02,Central bank governor Erkan resigns and Karahan is appointed,0.3,0.0,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2024-03-31,Local elections,0.1,0.0,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2024-07-03,Erdoğan-Putin meeting at SCO summit in Astana,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2024-10-23,Erdoğan-Putin meeting at BRICS summit in Kazan,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2024-10-30,Trustee appointed to Esenyurt municipality after mayor detained,0.9,0.0,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2025-02-27,Öcalan calls on the PKK to disarm and dissolve,0.0,0.7,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2025-03-16,Erdoğan-Trump phone call asking to lift CAATSA sanctions and finalize the F-16 sale,0.0,0.0,0.3,US,claude_cli,haiku,news_classifier_v2
+2025-03-19,İmamoğlu detained,0.9,0.0,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2025-05-12,PKK announces its dissolution,0.0,0.7,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2025-06-24,Erdoğan-Trump meeting at NATO Hague summit,0.0,0.0,0.0,US,claude_cli,haiku,news_classifier_v2
+2025-07-05,Opposition mayors of Adana and Antalya and Adıyaman detained,0.9,0.0,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2025-09-01,Erdoğan-Putin meeting at SCO summit in Tianjin,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2025-09-02,Court removes CHP Istanbul leadership and appoints Gürsel Tekin as trustee,0.9,0.0,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2025-09-15,CHP congress annulment hearing postponed,0.4,0.0,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2025-09-25,Erdoğan-Trump meeting at the White House,0.0,0.0,0.0,US,claude_cli,haiku,news_classifier_v2
+2025-10-24,Court dismisses CHP congress annulment case,0.0,0.8,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2025-12-12,Erdoğan-Putin meeting in Ashgabat,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2026-03-09,İmamoğlu corruption trial begins,0.6,0.0,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2026-04-03,Erdoğan-Putin phone call on the Middle East,0.0,0.0,0.0,RUSSIA,claude_cli,haiku,news_classifier_v2
+2026-05-21,Appeals court annuls CHP congress and removes Özgür Özel (absolute nullity),1.0,0.0,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2026-07-07,Erdoğan-Trump meeting in Ankara and announcement that CAATSA sanctions will be lifted,0.0,0.0,0.9,US,claude_cli,haiku,news_classifier_v2
+2026-07-24,Özgür Özel and CHP deputies form a new party,0.7,0.0,0.0,NONE,claude_cli,haiku,news_classifier_v2
+2026-10-28,Erdoğan-Trump phone call on bilateral ties,0.0,0.0,0.2,US,claude_cli,haiku,news_classifier_v2

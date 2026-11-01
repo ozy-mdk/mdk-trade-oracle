@@ -79,3 +79,4 @@ frontend/dist/
 
 # Political event calendar is source-controlled reference data (docs/AGENTIC_DECISIONS.md, D-017)
 !config/political_events.csv
+!config/political_events_scored.csv

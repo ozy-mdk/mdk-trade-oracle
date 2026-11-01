@@ -243,7 +243,8 @@ def test_political_event_calendar_is_valid() -> None:
     path = Path(__file__).parents[1] / "config" / "political_events.csv"
     ev = pd.read_csv(path, dtype=str, keep_default_na=False)
     assert set(ev["category"]) <= {
-        "ELECTION", "ECON_MANAGEMENT", "OPPOSITION_LEGAL", "PEACE_PROCESS", "LEADER_US", "LEADER_RUSSIA",
+        "ELECTION", "ECON_MANAGEMENT", "OPPOSITION_LEGAL", "OPPOSITION_MAYORS", "PEACE_PROCESS", "LEADER_US", "LEADER_RUSSIA",
+        "CALL_US", "CALL_RUSSIA",
     }
     assert set(ev["verification"]) <= {"search", "partial", "memory"}
     assert (ev.loc[ev["verification"] != "memory", "source_url"].str.startswith("https://")).all()

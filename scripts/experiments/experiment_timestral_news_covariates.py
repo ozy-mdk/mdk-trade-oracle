@@ -62,6 +62,8 @@ LLM_INTENSITIES = [
 ]
 LLM_COLS = [*LLM_INTENSITIES, "tone_us", "tone_russia"]
 POLITICAL_COLS = [f"event_{c.lower()}" for c in EVENT_CATEGORIES] + ["event_reaction_pct"]
+SIGNED_COLS = ["signed_risk", "signed_relief", "signed_us", "signed_russia", "contact_us", "contact_russia"]
+KNOWN_ELECTIONS = ("2023-05-14", "2023-05-28", "2024-03-31")
 VARIANT_CHANNELS = {
     "uni": [],
     "placebo_zeros": ["__zeros__"],
@@ -72,6 +74,8 @@ VARIANT_CHANNELS = {
     "llm_political": [*LLM_COLS, *POLITICAL_COLS],
     "all": [*KEYWORD_COLS, *FLOW_COLS, *LLM_COLS, *POLITICAL_COLS],
     "placebo_shuffled": [*KEYWORD_COLS, *FLOW_COLS, *LLM_COLS, *POLITICAL_COLS],
+    "signed": SIGNED_COLS,
+    "known_scheduled": [],
 }
 
 
@@ -86,7 +90,7 @@ def political_channels(dates: list[str], close: np.ndarray, events: pd.DataFrame
     """
     pos = {d: i for i, d in enumerate(dates)}
     raw = pd.DataFrame(0.0, index=dates, columns=POLITICAL_COLS)
-    for e in events.itertuples(index=False):
+    for e in events[events["category"].isin(EVENT_CATEGORIES)].itertuples(index=False):
         session = map_pubdate_to_trading_session(datetime.strptime(e.event_date, "%Y-%m-%d"), dates, True)
         before = [d for d in dates if d < e.event_date]
         if session is None or not before:
@@ -97,12 +101,41 @@ def political_channels(dates: list[str], close: np.ndarray, events: pd.DataFrame
     return raw.apply(causal_ewm)
 
 
+def signed_channels(dates: list[str], scored: pd.DataFrame) -> pd.DataFrame:
+    """Decayed direction of each event from the LLM's reading of its text, from the session the event is known."""
+    pos = {d: i for i, d in enumerate(dates)}
+    raw = pd.DataFrame(0.0, index=dates, columns=SIGNED_COLS)
+    for e in scored.itertuples(index=False):
+        session = map_pubdate_to_trading_session(datetime.strptime(e.event_date, "%Y-%m-%d"), dates, True)
+        if session is None:
+            continue
+        t = pos[session]
+        raw.iloc[t, raw.columns.get_loc("signed_risk")] += float(e.domestic_political_risk)
+        raw.iloc[t, raw.columns.get_loc("signed_relief")] += float(e.domestic_political_relief)
+        if e.foreign_counterpart == "US":
+            raw.iloc[t, raw.columns.get_loc("signed_us")] += float(e.foreign_relations_tone)
+            raw.iloc[t, raw.columns.get_loc("contact_us")] += 1.0
+        elif e.foreign_counterpart == "RUSSIA":
+            raw.iloc[t, raw.columns.get_loc("signed_russia")] += float(e.foreign_relations_tone)
+            raw.iloc[t, raw.columns.get_loc("contact_russia")] += 1.0
+    return raw.apply(causal_ewm)
+
+
+def known_schedule(dates: list[str], meetings: list[str]) -> np.ndarray:
+    """Days with a scheduled MPC decision or election, published well in advance. Covers 30 business days past the data."""
+    future = [d.strftime("%Y-%m-%d") for d in pd.bdate_range(dates[-1], periods=31)[1:]]
+    timeline = [*dates, *future]
+    return np.array(
+        [[float(d in set(meetings)) for d in timeline], [float(d in set(KNOWN_ELECTIONS)) for d in timeline]], dtype=np.float32
+    )
+
+
 def saturating_sum(values: pd.Series) -> float:
     return float(1.0 - np.prod(1.0 - np.clip(values.to_numpy(float), 0.0, 0.98)))
 
 
-def llm_channels(db: PostgresManager, trading_dates: list[str], dates: list[str], symbol: str) -> pd.DataFrame:
-    """Daily LLM scores for one stock from market-wide headlines and those naming it, then decayed."""
+def llm_channels(db: PostgresManager, trading_dates: list[str], dates: list[str], symbol: str, fresh: bool = False) -> pd.DataFrame:
+    """Daily LLM scores for one stock from market-wide headlines and those naming it, decayed unless `fresh`."""
     heads = load_headlines_with_sessions(db, trading_dates)
     labels = db.query_df(
         f"SELECT headline_id, {', '.join(LLM_INTENSITIES)}, foreign_relations_tone, foreign_counterpart "
@@ -111,7 +144,8 @@ def llm_channels(db: PostgresManager, trading_dates: list[str], dates: list[str]
     )
     df = heads.merge(labels, on="headline_id", how="inner")
     if df.empty:
-        return pd.DataFrame(0.0, index=dates, columns=LLM_COLS)
+        empty = pd.DataFrame(0.0, index=dates, columns=LLM_COLS)
+        return empty.add_prefix("fresh_") if fresh else empty
     named = [detect_explicit_title_stocks(str(t)) for t in df["title"]]
     market_wide = df["scope"].isin(["MACRO", POLITICS_SCOPE]).to_numpy() & np.array([not n for n in named])
     about_stock = np.array([symbol in n for n in named])
@@ -125,6 +159,8 @@ def llm_channels(db: PostgresManager, trading_dates: list[str], dates: list[str]
         for name, code in (("tone_us", "US"), ("tone_russia", "RUSSIA")):
             tones = g.loc[g["foreign_counterpart"] == code, "foreign_relations_tone"]
             daily.loc[session, name] = float(tones.mean()) if len(tones) else 0.0
+    if fresh:
+        return daily.add_prefix("fresh_")
     return daily.apply(causal_ewm)
 
 
@@ -135,11 +171,25 @@ def build_covariates(db: PostgresManager, trading_dates: list[str], symbol: str,
     cov = regimes.reindex(dates)[[*FLOW_COLS, *KEYWORD_COLS]].astype(float).ffill().fillna(0.0)
     cov = cov.join(political_channels(dates, frame["adj_close_price"].to_numpy(float), events))
     cov = cov.join(llm_channels(db, trading_dates, dates, symbol))
+    fresh = llm_channels(db, trading_dates, dates, symbol, fresh=True)
+    cov = cov.join(fresh)
+    cov["fresh_net_sentiment"] = (
+        fresh["fresh_bullish_catalyst"] + fresh["fresh_domestic_political_relief"] + fresh["fresh_geo_peace"]
+        + fresh["fresh_tone_us"] + fresh["fresh_tone_russia"] - fresh["fresh_fon_krizi"] - fresh["fresh_bofa_sell"]
+        - fresh["fresh_domestic_political_risk"] - fresh["fresh_geo_escalation"]
+    )
+    scored_path = Path(__file__).parents[2] / "config" / "political_events_scored.csv"
+    if scored_path.exists():
+        cov = cov.join(signed_channels(dates, pd.read_csv(scored_path, dtype=str, keep_default_na=False)))
+    else:
+        cov = cov.join(pd.DataFrame(0.0, index=cov.index, columns=SIGNED_COLS))
     cov["__zeros__"] = 0.0
     return cov
 
 
-def forecast_variant(variant: str, symbol: str, frame: pd.DataFrame, cov: pd.DataFrame, origins: list[int]) -> pd.DataFrame:
+def forecast_variant(
+    variant: str, symbol: str, frame: pd.DataFrame, cov: pd.DataFrame, origins: list[int], known: np.ndarray | None = None
+) -> pd.DataFrame:
     forecaster = get_timestral_forecaster()
     log_px = sanitize_bist_log_prices(frame["adj_close_price"].to_numpy(float))
     columns = VARIANT_CHANNELS[variant]
@@ -158,6 +208,8 @@ def forecast_variant(variant: str, symbol: str, frame: pd.DataFrame, cov: pd.Dat
             kwargs = {}
             if matrix is not None:
                 kwargs["past_covariates"] = np.stack([matrix[:, t - length + 1:t + 1] for t in batch])
+            if variant == "known_scheduled":
+                kwargs["known_covariates"] = np.stack([known[:, t - length + 1:t + 31] for t in batch])
             quantiles = forecaster.forecast(context, prediction_length=30, clip_nonnegative=False, **kwargs).quantiles.numpy()[:, 0]
             for i, t in enumerate(batch):
                 base = float(context[i, 0, -1])
@@ -182,15 +234,17 @@ def run_forecasts(variants: list[str]) -> None:
     trading_dates = load_trading_dates(db)
     events = pd.read_csv(Path(__file__).parents[2] / "config" / "political_events.csv", dtype=str, keep_default_na=False)
     experiment_dates = sorted(pd.read_parquet(RAW_CACHE_DIR / "direction_experiment_data.parquet", columns=["trade_date"])["trade_date"].unique())
+    meetings = db.query_df("SELECT meeting_date::text AS d FROM bronze_tcmb_mpc_meetings WHERE meeting_type = 'scheduled'")["d"].tolist()
     for symbol in PRIORITY_7:
         frame = load_frame(symbol)
         cov = build_covariates(db, trading_dates, symbol, frame, events)
         origins = [i for i, d in enumerate(frame["td"]) if d in set(experiment_dates)]
+        known = known_schedule(frame["td"].tolist(), meetings)
         for variant in variants:
             path = OUT_DIR / f"{variant}__{symbol}.parquet"
             if path.exists():
                 continue
-            forecast_variant(variant, symbol, frame, cov, origins).to_parquet(path, index=False)
+            forecast_variant(variant, symbol, frame, cov, origins, known).to_parquet(path, index=False)
             print(f"{variant} {symbol} done", flush=True)
 
 

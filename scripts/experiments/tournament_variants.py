@@ -64,7 +64,23 @@ MEAN_REVERSION = [
 REGIME_COLS = ["feat_regime_down", "feat_regime_trend"]
 
 # variant -> (feature transform, configs to keep)
-COMPUTED = ["no_sma50", "regime", "regime_no_sma50", "events", "micro", "micro_regime", "micro_events", "micro_all"]
+COMPUTED = [
+    "no_sma50", "regime", "regime_no_sma50", "events", "micro", "micro_regime", "micro_events", "micro_all",
+    "nv_foreign", "nv_political", "nv_signed", "nv_llm",
+]
+# News and political vector sets (docs/AGENTIC_DECISIONS.md, D-020). Written by build_news_vector_cache().
+NEWS_VECTOR_SETS = {
+    "nv_foreign": ["event_leader_us", "event_leader_russia"],
+    "nv_political": [
+        "event_election", "event_econ_management", "event_opposition_legal", "event_peace_process",
+        "event_leader_us", "event_leader_russia", "event_reaction_pct",
+    ],
+    "nv_signed": ["signed_risk", "signed_relief", "signed_us", "signed_russia", "contact_us", "contact_russia"],
+    "nv_llm": [
+        "fon_krizi", "bofa_sell", "kamu_floor", "bullish_catalyst", "geo_escalation", "geo_peace",
+        "domestic_political_risk", "domestic_political_relief", "tone_us", "tone_russia",
+    ],
+}
 DERIVED = {"no_3m": ("production", 63), "combo": ("regime_no_sma50", 63)}
 ENSEMBLE = {"ens5": "production", "ens5_regime": "regime_no_sma50"}
 # Per-horizon policies: horizon -> (candidate ledger source, excluded lookback or None). Crowned jointly, as in production.
@@ -214,9 +230,37 @@ def add_micro_features(df: pd.DataFrame, sym: str) -> pd.DataFrame:
     return df
 
 
+def build_news_vector_cache(symbols: list[str]) -> None:
+    """Save each stock's vectors once, so tournament workers do not need the database."""
+    from mdk_trading_oracle.core.db import PostgresManager
+    from mdk_trading_oracle.data.bronze.news import load_trading_dates
+    from scripts.experiments.experiment_timestral_news_covariates import build_covariates, load_frame
+
+    db = PostgresManager()
+    trading_dates = load_trading_dates(db)
+    events = pd.read_csv(Path(__file__).parents[2] / "config" / "political_events.csv", dtype=str, keep_default_na=False)
+    for sym in symbols:
+        path = OUT / f"news_vectors_{sym}.parquet"
+        if not path.exists():
+            build_covariates(db, trading_dates, sym, load_frame(sym), events).to_parquet(path)
+
+
+def add_news_vectors(df: pd.DataFrame, sym: str, variant: str) -> tuple[pd.DataFrame, list[str]]:
+    columns = NEWS_VECTOR_SETS[variant]
+    vectors = pd.read_parquet(OUT / f"news_vectors_{sym}.parquet")[columns].add_prefix("feat_nv_")
+    dates = df["trade_date"].astype(str).str[:10]
+    out = df.copy()
+    for col in vectors.columns:
+        out[col] = vectors[col].reindex(dates).fillna(0.0).to_numpy(float)
+    return out, list(vectors.columns)
+
+
 def transform(df: pd.DataFrame, variant: str, sym: str | None = None) -> tuple[pd.DataFrame, list[str], list[str]]:
     """Returns (frame, extra 1D columns, dropped columns) for a computed variant."""
     extra, drop = [], []
+    if variant in NEWS_VECTOR_SETS:
+        out, added = add_news_vectors(df, sym, variant)
+        return out, added, []
     if variant == "events":
         return add_event_features(df, sym), list(EVENT_COLS), []
     if variant in ("regime", "regime_no_sma50"):
@@ -619,6 +663,8 @@ def main() -> None:
     variants = [v.strip() for v in args.variants.split(",") if v.strip()]
     t0 = time.time()
     if not args.report_only:
+        if any(v in NEWS_VECTOR_SETS for v in variants):
+            build_news_vector_cache(syms)
         pol_src = {src for x in variants if x in POLICIES for src, _ in POLICIES[x].values()} - {"production_track"}
         need = sorted({v for v in variants if v in COMPUTED} | {DERIVED[v][0] for v in variants if v in DERIVED and DERIVED[v][0] in COMPUTED} | pol_src)
         tasks = [

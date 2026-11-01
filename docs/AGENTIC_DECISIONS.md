@@ -180,6 +180,42 @@ Channels (LAST-90, PRE-90): foreign-leader meetings +1.30, +1.12; domestic event
 6. Use Turkish sentence embeddings instead of scores.
 7. Choose channels per stock and horizon from past data only.
 
+### D-020: News is a short-lived 1D signal; political events act on swing horizons
+**Setup.** All 3,455 stored headlines were labeled (96 runs, 2,488 seconds, notional $0.46, not charged). Events gained calls and the July 2025 mayor detentions (`config/political_events.csv`, now 39). The LLM scored each event from its text alone (`scripts/agents/score_political_events.py`, `config/political_events_scored.csv`).
+
+**Decayed LLM vectors in the learned layer** hurt 5D-15D on LAST-90 (-3 to -6 pp) but helped 1D. So same-session vectors, with no decay (`fresh_*`), were tried on 1D and 3D. Ridge strength 300; change against the base forecast:
+
+| Fresh vectors | LAST-90 1D (54.4 base) | PRE-90 1D (51.7 base) | LAST-90 3D (60.4 base) |
+|---|---|---|---|
+| Domestic politics | **58.7** (25W/8L) | 52.4 (5W/1L) | 62.0 |
+| All LLM channels | 59.3 (60W/39L) | 52.7 (12W/7L) | 55.9 |
+| Market stress | 58.1 (35W/21L) | 52.4 (5W/1L) | 61.3 |
+| Foreign tone and geopolitics | 53.9 | 51.9 | 54.1 |
+
+Domestic politics at 1D is the best candidate. It clears always-DOWN (56.1) on LAST-90, which the base forecast does not.
+
+**Checks on it.**
+- Lag test: real timing gives +4.26 pp, while next-session vectors give -1.85 pp and earlier ones +0.56 pp, so nothing suggests future information.
+- 60 moved-date versions: 1.7% matched on LAST-90, 23.3% on PRE-90.
+- All per-stock changes on LAST-90 are at or above zero (AKBNK +8.9, THYAO +6.7, GARAN +4.4, ASELS +3.3, ISCTR +2.2, YKBNK 0.0).
+
+**Weak points.**
+- Only 14 distinct sessions flipped on LAST-90, and 5 on PRE-90.
+- PRE-90 has news on just 32% of stock-sessions.
+- Headlines are `BACKFILL`, so retrieval and model hindsight remain possible. The rule must be proven on `LIVE` headlines.
+- The direction looks contrarian and rests on little data: relief headlines at 0.5 or above cover 5 sessions, with next-day returns averaging -1.07%.
+
+**Signed events** in the layer were weaker than plain event markers at 5D-15D (+0.43 and +0.66 pp), because the LLM rates most one-line meeting descriptions as tone 0. US meetings alone give +1.36 pp on LAST-90, but this rests mostly on the July 2026 Ankara meeting (52W/37L). 3.3% of moved-date versions matched the US and Russia meetings together on LAST-90, and 20% on PRE-90.
+
+**Decision.** Nothing is wired into forecasts. Candidates for a live trial: fresh domestic politics for 1D, and foreign-meeting markers for 5D-15D.
+
+**Running or next.**
+- Tournament with `nv_foreign`, `nv_political`, `nv_signed`, then `nv_llm`. Delete `news_vectors_*.parquet` before `nv_llm`, because the first cache used partial labels.
+- Timestral with `signed`, `known_scheduled` and LLM covariates.
+- Exact publication times from article pages, to use overnight news before the open.
+- Richer event text so tone can be read.
+- Fine-tuning and Turkish sentence embeddings.
+
 ## Open items
 
 - `config/instruments.yaml` has wrong names and sectors for `TRALT` (listed as a gold certificate, actually Türk Altın İşletmeleri, formerly KOZAL) and `TRMET` (listed as Tureks Turunç, actually TR Anadolu Metal, formerly KOZAA). Not changed, because this is pipeline reference data. Both codes changed on 2025-11-24.
