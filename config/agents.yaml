@@ -14,14 +14,54 @@ gate:
 # Horizons not listed keep the base forecast. Evidence: docs/AGENTIC_DECISIONS.md, D-020 to D-023.
 forecast_layer:
   enabled: true
-  base_gate_mode: flow_only
+  # Gate per stock group and horizon; other horizons use `default`. News helps the focus 6 at 5D and 10D,
+  # while the rules hurt the other stocks (D-004, D-025).
+  base_gate_mode:
+    focus: {default: flow_only, 5d: flow_news, 10d: flow_news}
+    other: {default: "off"}
   penalty: 300.0
+  keep_live: [[other, "10d"], [other, "15d"]]
   horizons:
-    # 5D-15D did not improve on the production base (D-023). They stay in the shadow trial until they do.
+    # direction: layer's call with half the base size, so ranking still works.
+    # size: base call, layer's size, which lowers error without changing direction.
     1d:
-      signal: fresh_politics
-      columns: [fresh_domestic_political_risk, fresh_domestic_political_relief]
-      min_abs_return_pct: 0.30
+      signal: fresh_market
+      columns: [fresh_fon_krizi, fresh_bofa_sell, fresh_kamu_floor, fresh_bullish_catalyst]
+      shape: direction
+      shared_across_stocks: true
+    5d: &foreign_surprise
+      signal: foreign_surprise
+      columns: [event_leader_us, event_leader_russia, sur_fon_krizi, sur_bofa_sell, sur_kamu_floor, sur_bullish_catalyst]
+      shape: size
+    10d: *foreign_surprise
+    15d: *foreign_surprise
+
+# Monthly crowning of a news signal per sector and horizon (models/news_layer.py, D-026).
+news_router:
+  trailing_sessions: 60
+  min_realized_rows: 20
+  penalty: 300.0
+  structures: [shared, sector_adj]
+  sectors:
+    BANKS: [AKBNK, GARAN, ISCTR, VAKBN, YKBNK]
+    HOLDINGS: [KCHOL, SAHOL]
+    AVIATION: [THYAO, PGSUS, TAVHL]
+    DEFENSE: [ASELS]
+    ENERGY: [TUPRS, PETKM, ASTOR, ENKAI]
+    MATERIALS: [EREGL, KRDMD, TRALT, SASA, GUBRF, SISE]
+    AUTOS: [FROTO, TOASO]
+    CONSUMER: [BIMAS, MGROS, AEFES]
+    TELECOM: [TCELL, TTKOM]
+    REAL_ESTATE: [EKGYO]
+  signals:
+    fresh_politics: [fresh_domestic_political_risk, fresh_domestic_political_relief]
+    fresh_market: [fresh_fon_krizi, fresh_bofa_sell, fresh_kamu_floor, fresh_bullish_catalyst]
+    fresh_foreign: [fresh_tone_us, fresh_tone_russia, fresh_geo_escalation, fresh_geo_peace]
+    surprise_market: [sur_fon_krizi, sur_bofa_sell, sur_kamu_floor, sur_bullish_catalyst]
+    surprise_politics: [sur_domestic_political_risk, sur_domestic_political_relief]
+    surprise_geo: [sur_geo_escalation, sur_geo_peace]
+    events: [event_election, event_opposition_legal, event_peace_process, event_leader_us, event_leader_russia]
+    signed_events: [signed_risk, signed_relief, signed_us, signed_russia]
 
 # Candidate feature sets for Policy C crowning, per horizon (scripts/experiments/tournament_variants.py).
 # Horizons not listed keep the validated sets. Evidence: docs/AGENTIC_DECISIONS.md, D-024.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Generate the offline Timestral-209M + Policy C Gold Bundle for the 6 Focus Stocks.
+"""Generate the offline Timestral-209M + Policy C Gold Bundle for every stock with a research frame.
 
 Builds `~/data/mdk_oracle/gold_cache/timestral_gold_bundle.json` containing:
 - Live T+1 and 3D-30D forecasts (with BIST ±10% circuit-breaker bounded quantile ranges and SNR fusion)
@@ -47,7 +47,12 @@ from mdk_trading_oracle.models.horizon_crowning import (  # noqa: E402
     crown_single,
     month_starts,
 )
-from mdk_trading_oracle.models.news_layer import load_layer_config, predict_live, walk_forward  # noqa: E402
+from mdk_trading_oracle.models.news_layer import (  # noqa: E402
+    load_layer_config,
+    predict_live,
+    select_monthly,
+    walk_forward,
+)
 from mdk_trading_oracle.models.t1_forecast import T1Config, forecast_t1, prepare_feature_frame, t1_labels  # noqa: E402
 from mdk_trading_oracle.models.timestral_forecaster import (  # noqa: E402
     GOLD_BUNDLE_PATH,
@@ -68,16 +73,19 @@ from scripts.experiments.tournament_variants import (  # noqa: E402
     REGIME_COLS,
     add_news_vectors,
     build_news_vector_cache,
+    production_candidates,
     regime,
 )
 
-STOCKS = ["ASELS", "AKBNK", "ISCTR", "GARAN", "YKBNK", "THYAO"]
 FRAMES_DIR = Path.home() / "data" / "mdk_oracle" / "experiments" / "feature_importance" / "frames"
+STOCKS = sorted(p.stem for p in FRAMES_DIR.glob("*.parquet"))
 VARIANTS_DIR = Path.home() / "data" / "mdk_oracle" / "experiments" / "tournament_variants"
 EVENT_DIR = Path.home() / "data" / "mdk_oracle" / "00_raw_data" / "event_calendar"
 LB_LABEL_OF = {lb: lbl for lbl, lb in LOOKBACKS}
 CANDIDATE_PATH = GOLD_BUNDLE_PATH.with_name("timestral_gold_bundle.candidate.json")
+LAYER_ROWS_PATH = GOLD_BUNDLE_PATH.with_name("layer_base_rows.parquet")
 LAYER_HISTORY_SESSIONS = 300
+FOCUS_GROUP = {"ASELS", "AKBNK", "ISCTR", "GARAN", "YKBNK", "THYAO"}
 
 
 def with_layer_label(model_label: str) -> str:
@@ -160,9 +168,11 @@ def _crown_policy_c_for_symbol(sym: str, dates: list[str]) -> tuple[dict[str, di
     """Return `(latest_crowns_by_horizon, full_90_session_policy_c_track)` for `sym`."""
     c_ev = pd.read_parquet(VARIANTS_DIR / f"candidates_events_{sym}.parquet")
     c_reg = pd.read_parquet(VARIANTS_DIR / f"candidates_regime_no_sma50_{sym}.parquet")
-    c_pr = pd.read_parquet(VARIANTS_DIR / f"candidates_production_{sym}.parquet")
+    pr_path = VARIANTS_DIR / f"candidates_production_{sym}.parquet"
+    c_pr = pd.read_parquet(pr_path) if pr_path.exists() else production_candidates(sym)
 
-    news_sets = load_crown_feature_sets()
+    # A stock uses a news feature set once its tournament candidates exist.
+    news_sets = {h: fs for h, fs in load_crown_feature_sets().items() if (VARIANTS_DIR / f"candidates_{fs}_{sym}.parquet").exists()}
     c_news = {h: pd.read_parquet(VARIANTS_DIR / f"candidates_{fs}_{sym}.parquet") for h, fs in news_sets.items()}
     c_15 = c_news.get("15d", c_pr)
     c_30 = c_news.get("30d", c_pr)
@@ -227,7 +237,14 @@ def _crown_policy_c_for_symbol(sym: str, dates: list[str]) -> tuple[dict[str, di
     return latest_crowns, full_track
 
 
-def _blend(polc_pred: float, ts_row: dict[str, Any], h: str, gate_mode: str | None) -> tuple[float, float]:
+def _gate_mode(modes: Any, sym: str, h: str) -> str | None:
+    if isinstance(modes, dict):
+        group = modes["focus" if sym in FOCUS_GROUP else "other"]
+        return group.get(h, group.get("default"))
+    return modes
+
+
+def _blend(polc_pred: float, ts_row: dict[str, Any], sym: str, h: str, gate_mode: Any) -> tuple[float, float]:
     p_sized, p_raw = blend_policy_c_with_timestral(
         polc_pred,
         ts_row["pred_med"],
@@ -241,12 +258,12 @@ def _blend(polc_pred: float, ts_row: dict[str, Any], h: str, gate_mode: str | No
         bist30_vs_sma50=ts_row.get("bist30_vs_sma50"),
         bist30_ret_20d=ts_row.get("bist30_ret_20d"),
         ts_row=ts_row,
-        gate_mode=gate_mode,
+        gate_mode=_gate_mode(gate_mode, sym, h),
     )
     return float(p_sized), float(p_raw)
 
 
-def _prepare_symbol(sym: str, gate_mode: str | None) -> dict[str, Any]:
+def _prepare_symbol(sym: str, gate_mode: Any) -> dict[str, Any]:
     df = pd.read_parquet(FRAMES_DIR / f"{sym}.parquet").sort_values("trade_date").reset_index(drop=True)
     dates = [str(d)[:10] for d in df["trade_date"].tolist()]
     latest_crowns, polc_track = _crown_policy_c_for_symbol(sym, dates)
@@ -257,8 +274,8 @@ def _prepare_symbol(sym: str, gate_mode: str | None) -> dict[str, Any]:
     for r in polc_track.itertuples(index=False):
         td = str(r.trade_date)[:10]
         ts_row = ts_map.get((r.horizon, td))
-        pred = _blend(float(r.pred), ts_row, r.horizon, gate_mode)[0] if ts_row is not None else float(r.pred)
-        base_rows.append({"symbol": sym, "horizon": r.horizon, "trade_date": td, "target_date_end": str(r.target_date_end)[:10], "pred": pred, "actual": float(r.actual)})
+        pred = _blend(float(r.pred), ts_row, sym, r.horizon, gate_mode)[0] if ts_row is not None else float(r.pred)
+        base_rows.append({"symbol": sym, "horizon": r.horizon, "trade_date": td, "target_date_end": str(r.target_date_end)[:10], "pred": pred, "actual": float(r.actual), "has_timestral": ts_row is not None})
     missing = sum(1 for r in polc_track.itertuples(index=False) if (r.horizon, str(r.trade_date)[:10]) not in ts_map)
     if missing:
         print(f"[{sym}] {missing} track rows have no Timestral forecast", flush=True)
@@ -279,12 +296,29 @@ def _build_layer(prepared: dict[str, dict[str, Any]], cfg: dict[str, Any]) -> tu
     }
     rows = pd.DataFrame([r for ctx in prepared.values() for r in ctx["base_rows"]]).merge(pd.concat(vectors.values(), ignore_index=True), on=["symbol", "trade_date"], how="left")
     layer_preds: dict[tuple[str, str, str], tuple[float, bool]] = {}
-    training: dict[str, pd.DataFrame] = {}
+    training: dict[Any, pd.DataFrame] = {}
+    rows = rows[rows["has_timestral"]].assign(group=lambda x: x["symbol"].isin(FOCUS_GROUP))
+    rows.to_parquet(LAYER_ROWS_PATH, index=False)  # Research on better layers starts from the production base.
     for h, spec in cfg.get("horizons", {}).items():
+        # Stocks with very different forecasts do not share a layer, because it would learn the mix.
+        # A signal can apply to all stocks with one shared effect, when it helps both groups.
         h_rows = rows[rows["horizon"] == h]
-        training[h] = h_rows
-        for r in walk_forward(h_rows, list(spec["columns"]), float(cfg["penalty"]), spec.get("min_abs_return_pct")).itertuples(index=False):
-            layer_preds[(r.symbol, h, r.trade_date)] = (float(r.layer_pred), bool(r.layer_active))
+        if spec.get("shared_across_stocks"):
+            training[(True, h)] = training[(False, h)] = h_rows
+            walked = walk_forward(h_rows, list(spec["columns"]), float(cfg["penalty"]), spec.get("shape"), horizon_deadband(h))
+            for r in walked.itertuples(index=False):
+                layer_preds[(r.symbol, h, r.trade_date)] = (float(r.layer_pred), bool(r.layer_active))
+            continue
+        for group, g_rows in h_rows.groupby("group"):
+            training[(bool(group), h)] = g_rows
+            walked = walk_forward(g_rows, list(spec["columns"]), float(cfg["penalty"]), spec.get("shape"), horizon_deadband(h))
+            # `size` keeps direction, so it needs no selection. The focus stocks do better with `direction` always on.
+            if spec.get("shape") == "direction" and not group:
+                chosen = select_monthly(walked, check_horizon_hit)
+            else:
+                chosen = walked.assign(final_pred=walked["layer_pred"], use_layer=walked["layer_active"])
+            for r in chosen.itertuples(index=False):
+                layer_preds[(r.symbol, h, r.trade_date)] = (float(r.final_pred), bool(r.use_layer))
     return layer_preds, training, {s: v.set_index("trade_date") for s, v in vectors.items()}
 
 
@@ -361,7 +395,7 @@ def build_bundle() -> None:
                 polc_pred = float(r.pred)
                 ts_row = ts_map.get((h, td))
                 if ts_row is not None:
-                    p_sized, p_raw = _blend(polc_pred, ts_row, h, gate_mode)
+                    p_sized, p_raw = _blend(polc_pred, ts_row, sym, h, gate_mode)
                     pred_ret = round(float(p_sized), 2)
                     hit_val = check_horizon_hit(float(p_raw), act_ret, h)
                 else:
@@ -436,10 +470,12 @@ def build_bundle() -> None:
                 polc_live_ret = float(live_base.get("expected_return_pct", 0.0))
 
             if ts_live is not None:
-                p_sized_live, _ = _blend(polc_live_ret, ts_live, h, gate_mode)
-                if h in layer_training and as_of_date in layer_vectors[sym].index:
+                p_sized_live, _ = _blend(polc_live_ret, ts_live, sym, h, gate_mode)
+                layer_rows = layer_training.get((sym in FOCUS_GROUP, h))
+                in_month = [v for k, v in layer_preds.items() if k[0] == sym and k[1] == h and k[2][:7] == as_of_date[:7]]
+                if layer_rows is not None and as_of_date in layer_vectors[sym].index and in_month and in_month[-1][1]:
                     live_row = layer_vectors[sym].loc[[as_of_date]].assign(pred=p_sized_live)
-                    p_sized_live = float(predict_live(layer_training[h], live_row, list(layer_spec[h]["columns"]), float(layer_cfg["penalty"]), as_of_date, layer_spec[h].get("min_abs_return_pct"))[0])
+                    p_sized_live = float(predict_live(layer_rows, live_row, list(layer_spec[h]["columns"]), float(layer_cfg["penalty"]), as_of_date, layer_spec[h].get("shape"), horizon_deadband(h))[0])
                 pred_live = round(float(p_sized_live), 2)
                 p_low = round(current_price * (1.0 + float(ts_live["q05"]) / 100.0), 2)
                 p_high = round(current_price * (1.0 + float(ts_live["q95"]) / 100.0), 2)
@@ -457,7 +493,7 @@ def build_bundle() -> None:
             swing_stance = "BULLISH" if pred_live > db_h else ("BEARISH" if pred_live < -db_h else "NEUTRAL")
             stance_1d, playbook_1d = t1_stance(pred_live)
             crowned_model_label = format_hybrid_champion_name(c_obj.model, h)
-            if h in layer_spec:
+            if any(v[1] for k, v in layer_preds.items() if k[0] == sym and k[1] == h and k[2][:7] == as_of_date[:7]):
                 crowned_model_label = with_layer_label(crowned_model_label)
 
             hits = sum(1 for row in ledger if row["is_hit"])
@@ -551,7 +587,7 @@ def _hit_table(path: Path) -> dict[str, dict[str, Any]]:
     bundle = json.loads(path.read_text())
     out: dict[str, dict[str, Any]] = {}
     for h in HORIZONS_ALL:
-        rows = [r for s in bundle["symbols"].values() for r in s["horizons"][h]["backtest_ledger"]]
+        rows = [r for s in bundle["symbols"].values() for r in s["horizons"].get(h, {}).get("backtest_ledger", [])]
         up, down = constant_call_hit_rates(np.array([r["actual_return_pct"] for r in rows]), HORIZON_DAYS[h])
         out[h] = {
             "n": len(rows),
@@ -568,6 +604,7 @@ def _hit_table(path: Path) -> dict[str, dict[str, Any]]:
 def compare_with_published() -> None:
     new = _hit_table(CANDIDATE_PATH)
     old = _hit_table(GOLD_BUNDLE_PATH)
+    print("Published covers the stocks in the current bundle; candidate covers all stocks in it.")
     print(f"{'horizon':<8}{'n':>5}{'published':>11}{'no layer':>10}{'candidate':>11}{'always-UP':>11}{'always-DOWN':>13}{'MAE old':>9}{'MAE new':>9}")
     for h in HORIZONS_ALL:
         n, o = new[h], old[h]
@@ -577,6 +614,11 @@ def compare_with_published() -> None:
 def publish_candidate() -> None:
     """Replace the published bundle in one step; the API syncs it to Gold on its next forecast request."""
     bundle = json.loads(CANDIDATE_PATH.read_text())
+    # These stock groups and horizons score better in what is already live, and sync leaves omitted horizons alone.
+    for group, horizon in load_layer_config().get("keep_live", []):
+        for sym, sym_data in bundle["symbols"].items():
+            if (sym in FOCUS_GROUP) == (group == "focus"):
+                sym_data["horizons"].pop(horizon, None)
     too_long = {r["champion_model"] for s in bundle["symbols"].values() for d in s["horizons"].values() for r in d["backtest_ledger"] if len(r["champion_model"]) > 32}
     if too_long:
         raise ValueError(f"Model labels exceed the 32-character gold column, so the sync would fail: {sorted(too_long)}")
@@ -599,7 +641,8 @@ def publish_candidate() -> None:
             """,
             rows,
         )
-    os.replace(CANDIDATE_PATH, GOLD_BUNDLE_PATH)
+    GOLD_BUNDLE_PATH.write_text(json.dumps(bundle, indent=2))
+    CANDIDATE_PATH.unlink()
     print(f"Published {GOLD_BUNDLE_PATH}; {len(rows)} layer audit rows")
 
 

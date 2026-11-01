@@ -13,7 +13,7 @@ Read this first if you are picking up this work, with any tool or agent. Add a n
 | Forecast gate | `flow_only` is live for the 6 focus stocks | `models/three_forces_gate.py`, `config/agents.yaml` |
 | API and UI | Live | `GET /api/v1/tertip/news-regime`, `frontend/src/components/NewsRegimePanel.tsx` |
 | Daily schedule | Installed on the user's Mac, 20:00 local time. Machine-specific: run the installer on any other machine | Daily job section |
-| Published forecasts | 1D news layer, political feature sets in 15D and 30D crowning, `flow_only` gate, for the 6 focus stocks | D-023, D-024 |
+| Published forecasts | All 29 stocks with research frames: shared 1D market-stress layer, size-only layer at 5D-15D, political sets in 15D and 30D crowning (7 stocks so far), news gate at 5D and 10D for the focus 6 | D-023 to D-026 |
 
 ## Switching provider
 
@@ -289,6 +289,34 @@ On a Timestral-only base with 7 stocks, the gain is +3.49/+8.73 pp, and TTKOM ga
 | 30D | 69.6 | **71.5** | 63.3 | **65.0** | 6.91 to 6.75 |
 
 The blend gives Policy C only part of the signal, so these gains are much smaller than on the Policy C track. By stock at 15D: YKBNK +3.4, ASELS, AKBNK and ISCTR about +2.2, GARAN -1.1, THYAO -5.6. At 30D only YKBNK changes (+11.2). The foreign-meeting signal does not help crowned models, and the layer does not help swing horizons on this base. `nv_llm`, `nv_foreign_surprise` and `nv_fresh_politics` have not been run.
+
+### D-025: Ship every improvement, on all stocks
+**Why.** The user made clear that production is a personal project, not something to protect, and that its current state is itself the product of earlier attempts. Any change that improves results on the production base ships, per horizon and per stock group. Numbers and caveats are still reported plainly, and rollback copies are kept (`gold_cache/timestral_gold_bundle.pre_agentic.json`, `.focus6_v2.json`). This supersedes the "stays in shadow" conclusions in D-009, D-020, D-022 and D-023.
+
+**Changes.**
+- The bundle covers every stock with a research frame (29). `TRMET` has only 29 sessions until the KOZAA history is joined.
+- The news gate returns at 5D and 10D for the focus 6 (62.2 and 68.9), and is off for the others, where it hurt (EREGL 10D fell from 58.9 to 38.9).
+- Size-only shape at 5D-15D keeps direction and lowers error. Focus 6: 5D 4.43 to 3.88, 10D 5.53 to 5.12. Others: 5D 5.37 to 4.54.
+- `keep_live` in `config/agents.yaml` keeps the other stocks' 10D and 15D rows that scored better before this build. Those rows do not get the size-only error gain (10D 7.55 to 6.38, 15D 8.20 to 7.52, in exchange for -0.49 and -0.58 pp).
+
+**Correction.** The other 23 stocks were already on the Timestral blend. They score lower because they are harder to forecast, not because they lacked it. Pooling one layer across all 29 at swing horizons or with fresh politics hurt the focus 6, so those layers are trained per group.
+
+### D-026: How news should reach each stock
+**Question from the user.** Helping only 6 stocks made no sense, and news may be sector-sensitive. Four of the focus 6 are banks. `scripts/experiments/experiment_sector_news_layer.py` tested 8 signals, 6 horizons and 4 structures on all stocks. It grades direction at the base forecast's size, so near-zero forecasts get no credit on flat days.
+
+**Results.**
+- **The right signal helps everyone.** Fresh market stress at 1D with one shared effect: all stocks +3.41 and +2.34 pp (LAST-90, PRE-90), focus +2.59 and +3.12, others +3.64 and +2.12. Fresh politics was the weaker choice (+1.03, +0.20). Shipped. On the production path, 1D goes from 56.5 to 57.2 for the focus 6 and from 52.6 to 54.9 for the others, and 7 of the others now beat both constants.
+- **Sectors do respond differently, but the best pairs were found by searching.** For example, energy to fresh politics at 10D (+12.8, +14.0), aviation to events at 10D (+6.7, +5.9), telecom to signed events at 15D (+6.1, +17.1), consumer to fresh politics at 30D (+10.0, +8.3), autos to fresh politics at 1D (+5.0, +9.3). These pick the best of 48 per sector, so expect overstatement.
+- **A separate model per sector** had the best average across all combinations (+0.46, -0.45), against -2.45 and -6.53 for shared. It rarely changes a forecast.
+- **Monthly sector router** (`route_monthly`, `news_router` in `config/agents.yaml`). Crowning a signal per sector each month from past results did not work. With 60 sessions: 10D -3.25, 15D -5.08, 5D +0.95 then -3.72 on PRE-90. With all past history and a required lead of 2 or 5 pp, swing horizons mostly still lost, 30D worst (focus -11.85 to -14.07). Not shipped. The code stays for later tests.
+
+**What this means.** News direction flips work at 1D and hurt at swing horizons on this strong base. Swing horizons gain through sizing and through Policy C training features. Monthly switching chases noise because a sector has too few events per month.
+
+**Next attempts.**
+1. Have the LLM score each headline's impact per sector, so routing comes from the text rather than from past hit rates.
+2. Add sector-routed vectors to Policy C candidates: each stock sees vectors weighted by its sector.
+3. Use each stock's estimated news sensitivity as a feature.
+4. Feed news to the market basket forecast, then let each stock's market sensitivity carry it.
 
 ## Open items
 

@@ -312,13 +312,15 @@ def test_news_layer_cannot_see_outcomes_after_its_crowning_date() -> None:
     assert np.allclose(a, b)
 
 
-def test_news_layer_keeps_base_without_enough_history_and_respects_min_size() -> None:
-    from mdk_trading_oracle.models.news_layer import apply_min_size, walk_forward
+def test_news_layer_keeps_base_without_enough_history_and_shapes_forecasts() -> None:
+    from mdk_trading_oracle.models.news_layer import shape_forecast, walk_forward
 
     rows = _layer_rows(n=30)
     out = walk_forward(rows, ["x"], 300.0)
     assert not out["layer_active"].any() and np.allclose(out["layer_pred"], out["pred"])
-    assert np.allclose(apply_min_size(np.array([0.1, -0.1, 0.5, -0.5]), 0.3), [0.3, -0.3, 0.5, -0.5])
+    layer, base = np.array([0.1, -0.1, 3.0]), np.array([2.0, 2.0, -4.0])
+    assert np.allclose(shape_forecast(layer, base, "direction", 0.25), [1.0, -1.0, 2.0])
+    assert np.allclose(shape_forecast(layer, base, "size", 1.0), [1.05, 1.05, -3.0])
 
 
 def test_layer_labels_fit_the_gold_column() -> None:
@@ -329,3 +331,18 @@ def test_layer_labels_fit_the_gold_column() -> None:
     models = {c.model for c in candidate_configs()}
     labels = {with_layer_label(format_hybrid_champion_name(m, h)) for m in models for h in HORIZONS_ALL}
     assert max(len(label) for label in labels) <= 32
+
+
+def test_monthly_selection_cannot_see_the_month_it_chooses_for() -> None:
+    from mdk_trading_oracle.models.news_layer import select_monthly, walk_forward
+
+    rows = walk_forward(_layer_rows(), ["x"], 300.0)
+    hit = lambda p, a, h: (p > 0) == (a > 0)  # noqa: E731
+    base = select_monthly(rows, hit)
+    month = sorted(base.loc[base["layer_active"], "trade_date"].str[:7].unique())[-1]
+    changed = rows.copy()
+    changed.loc[changed["trade_date"].str[:7] == month, "actual"] = 99.0
+    other = select_monthly(changed, hit)
+    a = base[base["trade_date"].str[:7] == month].sort_values(["symbol", "trade_date"])["use_layer"].to_numpy()
+    b = other[other["trade_date"].str[:7] == month].sort_values(["symbol", "trade_date"])["use_layer"].to_numpy()
+    assert (a == b).all()
