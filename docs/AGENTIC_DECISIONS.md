@@ -366,6 +366,23 @@ In the real 1D layer (LAST-90 / PRE-90): live domestic 56.7/51.2, plus internati
 
 11 of the other 23 stocks now beat both constants at 10D. These signals and horizons were picked from 54 combinations after seeing both periods, so expect some overstatement until new sessions confirm them.
 
+### D-029: Political tournament for all stocks, and final grades for direct Timestral covariates
+**Crowning.** The tournament ran `nv_political` and `nv_signed` on the other 22 stocks. On the production blend, signed events help the other stocks at 30D (52.6 to 53.2), while political events hurt them at 15D (58.4 to 57.3). `crown_feature_sets` is now per group: focus uses both sets, others use `nv_signed` at 30D only.
+
+**Direct Timestral covariates** (`experiment_timestral_news_covariates.py`, mean of 6 horizons, change against the plain model, LAST-90 / PRE-90):
+
+| Variant | Timestral only, 7 stocks | Hybrid, 6 stocks |
+|---|---|---|
+| Date-shuffled control | +2.46 / -2.04 | -2.10 / -8.83 |
+| All vectors | +2.25 / -0.68 | +1.79 / -7.57 |
+| LLM plus political | +1.24 / -1.40 | +0.71 / -7.89 |
+| LLM-signed events | +2.01 / -2.31 | -1.14 / -6.33 |
+| Known-future schedule | +1.59 / -0.19 | +0.12 / -2.44 |
+
+Real vectors do not clearly beat shuffled ones, and PRE-90 falls in the hybrid. The pretrained model treats these channels as noise, so this route is not shipped. Getting value from it would need fine-tuning on BIST data. Known-future schedule is the mildest: it adds a little on Timestral alone, and hybrid 30D goes 71.1 to 73.0 on LAST-90 but 65.4 to 60.7 on PRE-90.
+
+**Running.** `nv_foreign_surprise`, `nv_fresh_politics` and `nv_llm` in the tournament on 7 stocks. It uses `news_vectors_v2_*` caches; the 7 stocks' caches were first built by the earlier build with full labels.
+
 ## Open items
 
 - `config/instruments.yaml` has wrong names and sectors for `TRALT` (listed as a gold certificate, actually Türk Altın İşletmeleri, formerly KOZAL) and `TRMET` (listed as Tureks Turunç, actually TR Anadolu Metal, formerly KOZAA). Not changed, because this is pipeline reference data. Both codes changed on 2025-11-24.

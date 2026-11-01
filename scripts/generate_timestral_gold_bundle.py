@@ -166,8 +166,9 @@ def _apply_local_feature_set(df: pd.DataFrame, sym: str, fs: str) -> tuple[pd.Da
     return df.copy(), [], []
 
 
-def load_crown_feature_sets() -> dict[str, str]:
-    return get_settings().load_yaml("agents.yaml").get("crown_feature_sets", {}) or {}
+def load_crown_feature_sets(sym: str) -> dict[str, str]:
+    sets = get_settings().load_yaml("agents.yaml").get("crown_feature_sets", {}) or {}
+    return sets.get("focus" if sym in FOCUS_GROUP else "other", {}) or {}
 
 
 def _crown_policy_c_for_symbol(sym: str, dates: list[str]) -> tuple[dict[str, dict[str, Any]], pd.DataFrame]:
@@ -178,7 +179,7 @@ def _crown_policy_c_for_symbol(sym: str, dates: list[str]) -> tuple[dict[str, di
     c_pr = pd.read_parquet(pr_path) if pr_path.exists() else production_candidates(sym)
 
     # A stock uses a news feature set once its tournament candidates exist.
-    news_sets = {h: fs for h, fs in load_crown_feature_sets().items() if (VARIANTS_DIR / f"candidates_{fs}_{sym}.parquet").exists()}
+    news_sets = {h: fs for h, fs in load_crown_feature_sets(sym).items() if (VARIANTS_DIR / f"candidates_{fs}_{sym}.parquet").exists()}
     c_news = {h: pd.read_parquet(VARIANTS_DIR / f"candidates_{fs}_{sym}.parquet") for h, fs in news_sets.items()}
     c_15 = c_news.get("15d", c_pr)
     c_30 = c_news.get("30d", c_pr)

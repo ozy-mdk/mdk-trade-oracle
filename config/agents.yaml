@@ -87,8 +87,8 @@ news_router:
 # Candidate feature sets for Policy C crowning, per horizon (scripts/experiments/tournament_variants.py).
 # Horizons not listed keep the validated sets. Evidence: docs/AGENTIC_DECISIONS.md, D-024.
 crown_feature_sets:
-  15d: nv_political
-  30d: nv_signed
+  focus: {15d: nv_political, 30d: nv_signed}
+  other: {30d: nv_signed}
 
 news:
   stale_after_sessions: 2       # API flags news as stale beyond this many sessions behind the latest market session
