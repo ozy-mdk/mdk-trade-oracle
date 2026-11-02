@@ -181,12 +181,15 @@ def _crown_policy_c_for_symbol(sym: str, dates: list[str]) -> tuple[dict[str, di
     # A stock uses a news feature set once its tournament candidates exist.
     news_sets = {h: fs for h, fs in load_crown_feature_sets(sym).items() if (VARIANTS_DIR / f"candidates_{fs}_{sym}.parquet").exists()}
     c_news = {h: pd.read_parquet(VARIANTS_DIR / f"candidates_{fs}_{sym}.parquet") for h, fs in news_sets.items()}
+    c_5 = c_news.get("5d", c_reg)
+    c_10 = c_news.get("10d", c_reg)
     c_15 = c_news.get("15d", c_pr)
     c_30 = c_news.get("30d", c_pr)
 
     pool = pd.concat([
         c_ev[c_ev["horizon"].isin(["1d", "3d"])],
-        c_reg[c_reg["horizon"].isin(["5d", "10d"])],
+        c_5[c_5["horizon"] == "5d"],
+        c_10[c_10["horizon"] == "10d"],
         c_15[(c_15["horizon"] == "15d") & (~c_15["config_key"].str.contains("/63/"))],
         c_30[c_30["horizon"] == "30d"],
     ], ignore_index=True)
@@ -204,7 +207,8 @@ def _crown_policy_c_for_symbol(sym: str, dates: list[str]) -> tuple[dict[str, di
         # Crown 3D-15D family-first on pool, and 30D on production
         # For each horizon in pool, pick best candidate in crowned family
         champs_ev = crown(c_ev[c_ev["horizon"] != "1d"], m, configs=cfgs_all, eval_sessions=90) or {}
-        champs_reg = crown(c_reg[c_reg["horizon"] != "1d"], m, configs=cfgs_all, eval_sessions=90) or {}
+        champs_5 = crown(c_5[c_5["horizon"] != "1d"], m, configs=cfgs_all, eval_sessions=90) or {}
+        champs_10 = crown(c_10[c_10["horizon"] != "1d"], m, configs=cfgs_all, eval_sessions=90) or {}
         cfgs_no63 = [c for c in cfgs_all if c.lookback != 63]
         champs_no63 = crown(c_15[c_15["horizon"] != "1d"], m, configs=cfgs_no63, eval_sessions=90) or {}
         champs_30 = crown(c_30[c_30["horizon"] != "1d"], m, configs=cfgs_all, eval_sessions=90) or {}
@@ -214,10 +218,10 @@ def _crown_policy_c_for_symbol(sym: str, dates: list[str]) -> tuple[dict[str, di
             chosen["1d"] = {**c1, "feature_set": "events", "crown_date": m}
         if "3d" in champs_ev:
             chosen["3d"] = {**champs_ev["3d"], "feature_set": "events", "crown_date": m}
-        if "5d" in champs_reg:
-            chosen["5d"] = {**champs_reg["5d"], "feature_set": "regime_no_sma50", "crown_date": m}
-        if "10d" in champs_reg:
-            chosen["10d"] = {**champs_reg["10d"], "feature_set": "regime_no_sma50", "crown_date": m}
+        if "5d" in champs_5:
+            chosen["5d"] = {**champs_5["5d"], "feature_set": news_sets.get("5d", "regime_no_sma50"), "crown_date": m}
+        if "10d" in champs_10:
+            chosen["10d"] = {**champs_10["10d"], "feature_set": news_sets.get("10d", "regime_no_sma50"), "crown_date": m}
         if "15d" in champs_no63:
             chosen["15d"] = {**champs_no63["15d"], "feature_set": news_sets.get("15d", "production"), "crown_date": m}
         if "30d" in champs_30:

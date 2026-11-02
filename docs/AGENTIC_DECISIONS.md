@@ -383,6 +383,9 @@ Real vectors do not clearly beat shuffled ones, and PRE-90 falls in the hybrid. 
 
 **Running.** `nv_foreign_surprise`, `nv_fresh_politics` and `nv_llm` in the tournament on 7 stocks. It uses `news_vectors_v2_*` caches; the 7 stocks' caches were first built by the earlier build with full labels.
 
+### D-030: Remaining tournament sets
+On the Policy C track: `nv_llm` at 5D +3.65 (86W/63L), 15D +3.17, 1D +1.75, 10D +0.63, 30D -2.86; `nv_foreign_surprise` at 1D +2.22; `nv_fresh_politics` negative at every horizon. On the production blend for the focus 6, `nv_llm` does nothing useful: 5D 62.2 to 62.0, because the 5D blend barely uses Policy C, and 10D 69.3 to 66.1. Per stock at 10D, every stock contradicts itself between periods (ASELS +7.8 then -3.4, GARAN +3.3 then -7.8, THYAO -11.1 then +7.9), so a per-stock choice would be noise. Not shipped. `crown_feature_sets` now also accepts 5D and 10D for later tests.
+
 ## Open items
 
 - `config/instruments.yaml` has wrong names and sectors for `TRALT` (listed as a gold certificate, actually Türk Altın İşletmeleri, formerly KOZAL) and `TRMET` (listed as Tureks Turunç, actually TR Anadolu Metal, formerly KOZAA). Not changed, because this is pipeline reference data. Both codes changed on 2025-11-24.
