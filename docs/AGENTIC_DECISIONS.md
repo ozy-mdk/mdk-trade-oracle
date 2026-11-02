@@ -12,7 +12,7 @@ Read this first if you are picking up this work, with any tool or agent. Add a n
 | Political events | Calendar and event study; no forecast use | `config/political_events.csv`, `bronze_political_events`, D-018 |
 | Forecast gate | `flow_only` is live for the 6 focus stocks | `models/three_forces_gate.py`, `config/agents.yaml` |
 | API and UI | Live | `GET /api/v1/tertip/news-regime`, `frontend/src/components/NewsRegimePanel.tsx` |
-| Daily schedule | Installed on the user's Mac, 20:00 local time. Machine-specific: run the installer on any other machine | Daily job section |
+| Daily schedule | Installed on the user's Mac at 20:00 local time. The 07:30 run takes effect when the user re-runs the installer. Machine-specific: run the installer on any other machine | Daily job section |
 | Published forecasts | All 29 stocks with research frames: 1D market-stress layer with stock selection, stock selection at all horizons, size-only layer at 5D-15D, political sets in 15D and 30D crowning (7 stocks so far), news gate at 5D and 10D for the focus 6 | D-023 to D-027 |
 
 ## Switching provider
@@ -29,7 +29,7 @@ A provider must accept the prompt on stdin and print JSON. `structured_output_pa
 
 ## Daily job
 
-`scripts/agents/run_daily_news.sh` runs harvest, scoring and live-only labeling. `scripts/agents/install_daily_schedule.sh` installs it as a macOS launchd job at 20:00 local time; `--remove` uninstalls it. The job runs only while the Mac is awake and logged in; missed days can lose headlines from the point-in-time record. Logs go to `<DATA_DIR>/logs/agentic_news_daily.log`.
+`scripts/agents/run_daily_news.sh` runs harvest, scoring and live-only labeling. `scripts/agents/install_daily_schedule.sh` installs it as a macOS launchd job at 07:30 and 20:00 local time; `--remove` uninstalls it. The job runs only while the Mac is awake and logged in; missed days can lose headlines from the point-in-time record. Logs go to `<DATA_DIR>/logs/agentic_news_daily.log`.
 
 Newer headlines stay stored but count toward no session until `silver_daily_stock_summary` contains that session, so market data must keep loading.
 
@@ -385,6 +385,11 @@ Real vectors do not clearly beat shuffled ones, and PRE-90 falls in the hybrid. 
 
 ### D-030: Remaining tournament sets
 On the Policy C track: `nv_llm` at 5D +3.65 (86W/63L), 15D +3.17, 1D +1.75, 10D +0.63, 30D -2.86; `nv_foreign_surprise` at 1D +2.22; `nv_fresh_politics` negative at every horizon. On the production blend for the focus 6, `nv_llm` does nothing useful: 5D 62.2 to 62.0, because the 5D blend barely uses Policy C, and 10D 69.3 to 66.1. Per stock at 10D, every stock contradicts itself between periods (ASELS +7.8 then -3.4, GARAN +3.3 then -7.8, THYAO -11.1 then +7.9), so a per-stock choice would be noise. Not shipped. `crown_feature_sets` now also accepts 5D and 10D for later tests.
+
+### D-031: Overnight news needs a live record first
+A real pre-market 1D forecast could use news from after the close until the open. It cannot be tested properly yet. Google keeps exact times only for recent articles: of exact-time headlines in the last 90 sessions, 641 are from October and 38 from September, and most of the rest are date-only. Google's article links do not redirect to the publisher, so older times cannot be recovered that way. Only about 15 sessions with real overnight coverage exist before the market data ends.
+
+**Decision.** Harvest before the open as well as after the close, so overnight headlines keep exact times from now on. The installer has the 07:30 run, but it is live only once `scripts/agents/install_daily_schedule.sh` is re-run. Test once several weeks of sessions have both news and prices.
 
 ## Open items
 

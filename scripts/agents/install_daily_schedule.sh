@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install or remove the daily news job as a macOS launchd agent (20:00 local time, after the BIST close).
+# Install or remove the daily news job as a macOS launchd agent (07:30 and 20:00 local time, before the open and after the close).
 #   scripts/agents/install_daily_schedule.sh
 #   scripts/agents/install_daily_schedule.sh --remove
 set -euo pipefail
@@ -32,7 +32,10 @@ cat > "$PLIST" <<EOF
     <string>$PROJECT_ROOT/scripts/agents/run_daily_news.sh</string>
   </array>
   <key>StartCalendarInterval</key>
-  <dict><key>Hour</key><integer>20</integer><key>Minute</key><integer>0</integer></dict>
+  <array>
+    <dict><key>Hour</key><integer>7</integer><key>Minute</key><integer>30</integer></dict>
+    <dict><key>Hour</key><integer>20</integer><key>Minute</key><integer>0</integer></dict>
+  </array>
   <key>StandardOutPath</key><string>$LOG_DIR/agentic_news_daily.log</string>
   <key>StandardErrorPath</key><string>$LOG_DIR/agentic_news_daily.log</string>
 </dict>
