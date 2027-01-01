@@ -278,6 +278,16 @@ class MedallionPipeline:
         except Exception as e_mh:
             logger.warning(f"Could not update Gold Multi-Horizon forecasts: {e_mh}")
 
+        # Update Gold VIOP Two-Engine Decision System (5D/10D Pooled Swing + 11:30 Tactical + Evening Gap)
+        try:
+            logger.info("Updating Gold VIOP Decision Engine (5D/10D Swing + 11:30 Tactical)...")
+            from mdk_trading_oracle.data.gold.viop_decision_engine import update_gold_viop_decisions
+
+            viop_gold_res = update_gold_viop_decisions(self.db)
+            gold_res["viop_decisions"] = viop_gold_res
+        except Exception as e_vg:
+            logger.warning(f"Could not update Gold VIOP Decision Engine: {e_vg}")
+
         conn = self.db.get_connection()
         signals_count = conn.execute("SELECT COUNT(*) FROM gold_institutional_daily_signals;").fetchone()[0]
         elapsed = (datetime.now() - start_time).total_seconds()

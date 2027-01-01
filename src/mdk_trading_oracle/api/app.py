@@ -2714,6 +2714,106 @@ def get_ytd_pnl_overview_endpoint(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.get("/api/v1/viop/decision-radar")
+def get_viop_decision_radar(
+    as_of_date: Optional[str] = Query(None, description="Optional target session date (YYYY-MM-DD)"),
+):
+    """Serve the Gold VIOP Two-Engine Decision Radar:
+    1. BofA (MLB) Macro Hedge & F_XU030 Pre-Market Evening Gap banner
+    2. Pooled Clean-Feature 5D/10D Swing forecasts with A+ / HIGH / WAIT conviction gating
+    3. Tactical 11:30 Morning Confirmation triggers + Spot/SSF Carry-Arb decomposition
+    """
+    from mdk_trading_oracle.data.gold.viop_decision_engine import classify_macro_regime
+
+    try:
+        if as_of_date:
+            dt_row = db.query_pl(
+                "SELECT MAX(as_of_date) AS d FROM gold_viop_swing_forecasts WHERE as_of_date <= %(d)s",
+                {"d": as_of_date},
+            ).to_dicts()
+        else:
+            dt_row = db.query_pl("SELECT MAX(as_of_date) AS d FROM gold_viop_swing_forecasts").to_dicts()
+        target_dt = dt_row[0]["d"] if dt_row and dt_row[0]["d"] is not None else None
+        if target_dt is None:
+            return {"status": "empty", "as_of_date": None, "macro": None, "swing_5d": [], "swing_10d": [], "tactical_1130": []}
+
+        dt_str = str(target_dt)
+        macro_rows = db.query_pl(
+            "SELECT * FROM silver_viop_xu030_macro_daily WHERE trade_date = %(d)s LIMIT 1",
+            {"d": dt_str},
+        ).to_dicts()
+        macro_payload = None
+        if macro_rows:
+            m = macro_rows[0]
+            spot_net = float(m.get("mlb_bist30_spot_net_tl") or 0.0)
+            fut_net = float(m.get("mlb_xu030_fut_net_tl") or 0.0)
+            hr = float(m.get("mlb_macro_hedge_ratio") or 0.0)
+            dte = m.get("xu030_days_to_expiry")
+            macro_payload = {
+                "trade_date": str(m["trade_date"]),
+                "xu030_spot_close": _f(m.get("xu030_spot_close")),
+                "xu030_fut_reg_close": _f(m.get("xu030_fut_reg_close")),
+                "xu030_fut_eve_close": _f(m.get("xu030_fut_eve_close")),
+                "xu030_basis_pct": _f(m.get("xu030_basis_pct")),
+                "xu030_annualized_basis_pct": _f(m.get("xu030_annualized_basis_pct")),
+                "xu030_excess_basis_pct": _f(m.get("xu030_excess_basis_pct")),
+                "xu030_days_to_expiry": int(dte) if dte is not None else None,
+                "is_expiry_week": bool(dte is not None and int(dte) <= 5),
+                "xu030_roll_ratio": _f(m.get("xu030_roll_ratio")),
+                "xu030_eve_return_pct": _f(m.get("xu030_eve_return_pct")),
+                "mlb_bist30_spot_net_tl": spot_net,
+                "mlb_xu030_fut_net_tl": fut_net,
+                "mlb_xu030_eve_net_tl": float(m.get("mlb_xu030_eve_net_tl") or 0.0),
+                "mlb_macro_unhedged_flow_tl": float(m.get("mlb_macro_unhedged_flow_tl") or 0.0),
+                "mlb_macro_hedge_ratio": hr,
+                "macro_regime_label": classify_macro_regime(spot_net, fut_net, hr),
+            }
+
+        def _clean_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            out = []
+            for r in rows:
+                item = {}
+                for k, v in r.items():
+                    if k in ("as_of_date", "calculated_at"):
+                        item[k] = str(v) if v is not None else None
+                    elif isinstance(v, float) and math.isnan(v):
+                        item[k] = None
+                    else:
+                        item[k] = v
+                out.append(item)
+            return out
+
+        swing_5d = _clean_rows(
+            db.query_pl(
+                "SELECT * FROM gold_viop_swing_forecasts WHERE as_of_date = %(d)s AND horizon = '5d' ORDER BY conviction_rank ASC",
+                {"d": dt_str},
+            ).to_dicts()
+        )
+        swing_10d = _clean_rows(
+            db.query_pl(
+                "SELECT * FROM gold_viop_swing_forecasts WHERE as_of_date = %(d)s AND horizon = '10d' ORDER BY conviction_rank ASC",
+                {"d": dt_str},
+            ).to_dicts()
+        )
+        tactical_1130 = _clean_rows(
+            db.query_pl(
+                "SELECT * FROM gold_viop_tactical_signals WHERE as_of_date = %(d)s ORDER BY ABS(base_eod_score) DESC",
+                {"d": dt_str},
+            ).to_dicts()
+        )
+        return {
+            "status": "ok",
+            "as_of_date": dt_str,
+            "macro": macro_payload,
+            "swing_5d": swing_5d,
+            "swing_10d": swing_10d,
+            "tactical_1130": tactical_1130,
+        }
+    except Exception as e:
+        logger.error(f"Error serving VIOP decision radar: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # ── WebSocket Real-Time Channel ───────────────────────────────────────────────
 
 @app.websocket("/api/v1/stream")

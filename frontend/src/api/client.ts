@@ -271,3 +271,93 @@ export async function fetchIntradayTournament(symbol: string): Promise<IntradayT
   if (!res.ok) throw new Error(`Failed to fetch intraday tournament for ${symbol}`);
   return res.json();
 }
+
+// VIOP Two-Engine Decision Radar (5D/10D Pooled Swing + 11:30 Tactical + Macro Hedge)
+
+export interface ViopMacroBanner {
+  trade_date: string;
+  xu030_spot_close: number | null;
+  xu030_fut_reg_close: number | null;
+  xu030_fut_eve_close: number | null;
+  xu030_basis_pct: number | null;
+  xu030_annualized_basis_pct: number | null;
+  xu030_excess_basis_pct: number | null;
+  xu030_days_to_expiry: number | null;
+  is_expiry_week: boolean;
+  xu030_roll_ratio: number | null;
+  xu030_eve_return_pct: number | null;
+  mlb_bist30_spot_net_tl: number;
+  mlb_xu030_fut_net_tl: number;
+  mlb_xu030_eve_net_tl: number;
+  mlb_macro_unhedged_flow_tl: number;
+  mlb_macro_hedge_ratio: number;
+  macro_regime_label: 'UNHEDGED_RISK_ON' | 'HEDGED_ARB' | 'UNHEDGED_RISK_OFF' | 'BALANCED';
+}
+
+export interface ViopSwingItem {
+  as_of_date: string;
+  symbol: string;
+  horizon: string;
+  current_price: number | null;
+  pred_return_pct: number;
+  action: 'BUY' | 'SELL' | 'WAIT';
+  conviction_tier: 'A+' | 'HIGH' | 'WAIT';
+  conviction_rank: number;
+  big5_spot_flow_tl: number;
+  big5_viop_flow_tl: number;
+  big5_unhedged_flow_tl: number;
+  big5_hedge_ratio: number;
+  is_carry_arb_dominated: boolean;
+  excess_basis_pct: number | null;
+  xs_excess_basis_pct: number | null;
+  days_to_expiry: number | null;
+  is_expiry_week: boolean;
+  audited_90d_hit_rate_pct: number | null;
+  audited_90d_avg_ret_pct: number | null;
+  audited_90d_calls: number | null;
+}
+
+export interface ViopTacticalItem {
+  as_of_date: string;
+  symbol: string;
+  current_price: number | null;
+  z_mlb_1d: number;
+  mlb_macro_unhedged_z: number;
+  base_eod_score: number;
+  eod_bias: 'BUY' | 'SELL' | 'NEUTRAL';
+  buy_trigger_1130_pct: number;
+  sell_trigger_1130_pct: number;
+  aplus_buy_trigger_1130_pct: number;
+  aplus_sell_trigger_1130_pct: number;
+  xu030_eve_return_pct: number | null;
+  eve_gap_tag: 'FADE_REBOUND_ENTRY' | 'GAP_CHASING_CAUTION' | 'NEUTRAL';
+  big5_spot_flow_tl: number;
+  big5_viop_flow_tl: number;
+  big5_unhedged_flow_tl: number;
+  big5_hedge_ratio: number;
+  is_carry_arb_dominated: boolean;
+  excess_basis_pct: number | null;
+  days_to_expiry: number | null;
+  is_expiry_week: boolean;
+  audited_90d_aplus_hit_pct: number | null;
+  audited_90d_high_hit_pct: number | null;
+}
+
+export interface ViopDecisionRadarResponse {
+  status: string;
+  as_of_date: string | null;
+  macro: ViopMacroBanner | null;
+  swing_5d: ViopSwingItem[];
+  swing_10d: ViopSwingItem[];
+  tactical_1130: ViopTacticalItem[];
+}
+
+export async function fetchViopDecisionRadar(asOfDate?: string): Promise<ViopDecisionRadarResponse> {
+  let url = `${BASE_URL}/api/v1/viop/decision-radar`;
+  if (asOfDate) {
+    url += `?as_of_date=${encodeURIComponent(asOfDate)}`;
+  }
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Failed to fetch VIOP decision radar');
+  return res.json();
+}

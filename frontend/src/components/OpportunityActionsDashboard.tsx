@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchPredictedOpportunities } from '../api/client';
+import { ViopDecisionPanel } from './ViopDecisionPanel';
 import { OpportunityItem } from '../types/api';
 import { formatTL, formatPercent } from '../utils/formatters';
 import {
@@ -199,6 +200,9 @@ export const OpportunityActionsDashboard: React.FC<OpportunityActionsDashboardPr
 
   return (
     <div className="space-y-5 animate-in fade-in duration-300">
+      {/* ── VIOP TWO-ENGINE HIGH-CONVICTION DECISION RADAR ───────────────────────── */}
+      <ViopDecisionPanel onSelectSymbol={onSelectSymbol} currentTradeDate={currentTradeDate} />
+
       {/* ── TOP HERO HEADER ──────────────────────────────────────────────────────── */}
       <div className="glass-card p-5 rounded-2xl border border-slate-800/80 bg-gradient-to-r from-slate-900/90 via-slate-900/70 to-slate-950/90 shadow-xl relative overflow-hidden">
         <div className="absolute -top-24 -left-24 w-72 h-72 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
