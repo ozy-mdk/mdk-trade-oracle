@@ -7,6 +7,7 @@ import { OpportunityActionsDashboard } from './components/OpportunityActionsDash
 import { MultiHorizonDashboard } from './components/MultiHorizonDashboard';
 import { YtdPnlDashboard } from './components/YtdPnlDashboard';
 import { IntradaySessionDashboard } from './components/IntradaySessionDashboard';
+import { TraderPlaybookDashboard } from './components/TraderPlaybookDashboard';
 import {
   LineChart,
   Boxes,
@@ -18,10 +19,11 @@ import {
   Compass,
   Layers,
   Coins,
+  Target,
 } from 'lucide-react';
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'candles' | 'tertip' | 'opportunities' | 'multihorizon' | 'ytd_pnl' | 'intraday'>('candles');
+  const [activeTab, setActiveTab] = useState<'plan' | 'candles' | 'tertip' | 'opportunities' | 'multihorizon' | 'ytd_pnl' | 'intraday'>('plan');
   const [selectedSymbol, setSelectedSymbol] = useState<string>('THYAO');
   const [selectedBroker, setSelectedBroker] = useState<string>('MLB');
   const [selectedDate, setSelectedDate] = useState<string>('2026-09-29');
@@ -268,14 +270,15 @@ export const App: React.FC = () => {
           </div>
         </div>
 
-        {/* 5 Modular Workstation Navigation Tabs */}
+        {/* Modular Workstation Navigation Tabs */}
         <div className="max-w-[1920px] mx-auto mt-2.5 flex items-center space-x-1 border-t border-slate-800/60 pt-2 overflow-x-auto">
           {[
+            { id: 'plan', label: 'Daily Trading Plan (VIOP)', icon: Target },
             { id: 'candles', label: 'Candlestick & Order Flow', icon: LineChart },
             { id: 'tertip', label: 'FIFO Tertip Inventory', icon: Boxes },
-            { id: 'intraday', label: 'Intraday Session Forecaster', icon: Clock },
+            { id: 'intraday', label: 'Intraday Session (Legacy)', icon: Clock },
             { id: 'multihorizon', label: 'Multi-Horizon Hub', icon: Layers },
-            { id: 'opportunities', label: 'Predicted Opportunity Actions', icon: Compass },
+            { id: 'opportunities', label: 'Opportunity Radar (Legacy)', icon: Compass },
             { id: 'ytd_pnl', label: 'Institutional YTD P&L', icon: Coins },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -300,6 +303,13 @@ export const App: React.FC = () => {
 
       {/* Main Workstation Workspace Area */}
       <main className="flex-1 max-w-[1920px] w-full mx-auto p-4">
+        {activeTab === 'plan' && (
+          <TraderPlaybookDashboard
+            onSelectSymbol={handleSelectSymbol}
+            currentTradeDate={selectedDate}
+          />
+        )}
+
         {activeTab === 'candles' && (
           <CandleDashboard
             symbol={selectedSymbol}

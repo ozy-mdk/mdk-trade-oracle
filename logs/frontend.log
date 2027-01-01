@@ -8,3 +8,6 @@
   ➜  Local:   http://localhost:5173/
   ➜  Network: http://192.168.178.55:5173/
 7:27:40 PM [vite] hmr update /src/components/ViopDecisionPanel.tsx, /src/index.css
+7:41:46 PM [vite] hmr update /src/App.tsx, /src/index.css
+7:41:46 PM [vite] hmr update /src/components/OpportunityActionsDashboard.tsx, /src/index.css
+7:41:46 PM [vite] hmr update /src/components/OpportunityActionsDashboard.tsx, /src/index.css
