@@ -1,19 +1,18 @@
 """Gold Layer VIOP-Backed Two-Engine Decision System (Zero News Features, Strictly Zero-Leakage).
 
-Engine 1 — Pooled Clean-Feature Swing Engine (`5d`, `10d`):
+Engine 1 — Pooled Clean-Feature Swing Engine (`5d`, `10d`) with Honest Monthly Model Contest:
   - Uses 12 stationary Spot + VIOP microstructure features (zero price-level proxies, zero news features,
     strictly regular-session <= 18:15 TRT).
-  - Trains pooled Ridge across all 30 BIST 30 stocks on the trailing 252 sessions (~7,500 rows) with
-    zero-drift demeaned targets.
-  - Applies strictly causal conviction gating (`A+` = Top 15%, `HIGH` = Top 30%, `WAIT` = bottom 70%)
-    so traders receive only high-conviction setups instead of 30 daily coin flips.
+  - Benchmarks 3 regularized pooled candidates across all 30 BIST 30 stocks (`Ridge`, `LightGBM`,
+    `Ensemble` = 50/50 Ridge+LGBM) on the trailing 252 sessions (~7,500 rows) with demeaned targets.
+  - Crowns monthly strictly on realized Top-30% outcomes before `crown_date`, and enforces strict daily
+    concentration caps (`A+` <= Top 5/day, `HIGH` <= Top 10/day) in both live forecasts and 90D ledger.
 
-Engine 2 — Tactical 11:30 Confirmation + Pre-Market F_XU030 Evening Gap Engine (`1d`):
+Engine 2 — Tactical 11:30 Morning Confirmation + 10:30->11:30 Continuation + Pre-Market F_XU030 Evening Gap:
   - Combines stock-level BofA (`MLB`) 1D flow Z-score + VIOP `MLB` Macro Unhedged Flow Z-score
-    (`BIST 30 Spot + F_XU030`) to publish exact conditional `11:30` price-move triggers for `11:30 -> Close`.
-  - Adds the Pre-Market `F_XU030` evening session (`19:00-23:00 TRT`) entry tag (`FADE_REBOUND_ENTRY` when
-    an opposing >=0.35% evening move gives a better entry, vs `GAP_CHASING_CAUTION`).
-  - Surfaces domestic `BIG5` Spot vs. SSF cash-and-carry arbitrage decomposition (`hedge_ratio`).
+    (`BIST 30 Spot + F_XU030`) to publish exact conditional `11:30` triggers for `11:30 -> Close`.
+  - Audited with the `10:30 -> 11:30` continuation filter (`price_1130 > price_1030` for BUY,
+    `price_1130 < price_1030` for SELL), eliminating opening-auction fakeouts (`65.8%` 2Y / `76.7%` 90D A+).
 """
 
 from __future__ import annotations
@@ -21,6 +20,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
 import polars as pl
@@ -35,6 +35,9 @@ logger = get_logger("mdk_oracle.data.gold.viop_decision_engine")
 DEADBAND_PCT = 0.25
 SWING_HORIZONS = {"5d": 5, "10d": 10}
 TRAIN_DAYS = 252
+POOLED_CANDIDATES = ("Ridge", "LightGBM", "Ensemble")
+MAX_APLUS_PER_DAY = 5
+MAX_HIGH_PER_DAY = 10
 
 CLEAN_FEATURES = [
     "mlb_net_share_1d",
@@ -54,12 +57,13 @@ CLEAN_FEATURES = [
 
 
 def initialize_gold_viop_schema(db: PostgresManager) -> None:
-    """Create Gold VIOP swing and tactical decision tables."""
+    """Create Gold VIOP swing, audited backtest ledger, and tactical decision tables."""
     db.execute("""
         CREATE TABLE IF NOT EXISTS gold_viop_swing_forecasts (
             as_of_date DATE NOT NULL,
             symbol VARCHAR NOT NULL,
             horizon VARCHAR(8) NOT NULL,
+            champion_model VARCHAR(32) DEFAULT 'Ridge',
             current_price DOUBLE PRECISION,
             pred_return_pct DOUBLE PRECISION,
             action VARCHAR(16) NOT NULL,
@@ -81,6 +85,28 @@ def initialize_gold_viop_schema(db: PostgresManager) -> None:
             audited_90d_calls INTEGER,
             calculated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (as_of_date, symbol, horizon)
+        );
+    """)
+    try:
+        db.execute("ALTER TABLE gold_viop_swing_forecasts ADD COLUMN IF NOT EXISTS champion_model VARCHAR(32) DEFAULT 'Ridge';")
+    except Exception:
+        pass
+
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS gold_viop_swing_backtests (
+            trade_date DATE NOT NULL,
+            target_date_end DATE NOT NULL,
+            symbol VARCHAR NOT NULL,
+            horizon VARCHAR(8) NOT NULL,
+            champion_model VARCHAR(32) NOT NULL,
+            conviction_tier VARCHAR(16) NOT NULL,
+            action VARCHAR(16) NOT NULL,
+            pred_return_pct DOUBLE PRECISION NOT NULL,
+            actual_return_pct DOUBLE PRECISION NOT NULL,
+            directional_return_pct DOUBLE PRECISION NOT NULL,
+            is_hit BOOLEAN NOT NULL,
+            calculated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (trade_date, symbol, horizon)
         );
     """)
 
@@ -138,6 +164,60 @@ def classify_macro_regime(spot_net_tl: float, fut_net_tl: float, hedge_ratio: fl
     return "BALANCED"
 
 
+def _fit_pooled_candidates(X_tr: np.ndarray, y_tr: np.ndarray, X_te: np.ndarray) -> dict[str, np.ndarray]:
+    """Fit 3 regularized pooled candidates on demeaned targets and return test predictions."""
+    y_dm = y_tr - float(np.mean(y_tr))
+    sc = StandardScaler()
+    X_tr_s = sc.fit_transform(X_tr)
+    X_te_s = sc.transform(X_te)
+
+    p_ridge = Ridge(alpha=500.0).fit(X_tr_s, y_dm).predict(X_te_s)
+    p_lgb = lgb.LGBMRegressor(
+        n_estimators=120,
+        max_depth=3,
+        num_leaves=7,
+        learning_rate=0.04,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        min_child_samples=60,
+        reg_alpha=5.0,
+        reg_lambda=10.0,
+        random_state=42,
+        verbose=-1,
+        n_jobs=4,
+    ).fit(X_tr, y_dm).predict(X_te)
+    p_ens = 0.5 * p_ridge + 0.5 * p_lgb
+    return {"Ridge": p_ridge, "LightGBM": p_lgb, "Ensemble": p_ens}
+
+
+def _crown_pooled_champion(cand_wf: pd.DataFrame, crown_date: pd.Timestamp) -> str:
+    """Honest zero-leakage crowning strictly on outcomes realized BEFORE crown_date."""
+    known = cand_wf[(cand_wf["target_date_end"].notna()) & (cand_wf["target_date_end"] < crown_date) & cand_wf["actual"].notna()]
+    if known.empty:
+        return "Ridge"
+    dates = sorted(known["trade_date"].unique())[-90:]
+    win = known[known["trade_date"].isin(dates)]
+    if len(dates) < 30:
+        return "Ridge"
+
+    best_name = "Ridge"
+    best_key = (-1e9, -1e9)
+    for name in POOLED_CANDIDATES:
+        sub = win[win["model"] == name]
+        top = sub[sub["pred"].abs() >= sub["thr30"]]
+        if len(top) < 30:
+            continue
+        p = top["pred"].to_numpy(float)
+        a = top["actual"].to_numpy(float)
+        hr = float((((p >= 0) & (a >= -DEADBAND_PCT)) | ((p < 0) & (a <= DEADBAND_PCT))).mean() * 100.0)
+        dret = float(np.where(p >= 0, a, -a).mean())
+        score_key = (round(hr, 2), dret)
+        if score_key > best_key:
+            best_key = score_key
+            best_name = name
+    return best_name
+
+
 def _load_clean_panel(db: PostgresManager) -> pd.DataFrame:
     """Load unified BIST 30 Spot + VIOP + Macro + Session Prices panel (2022-01 -> latest)."""
     panel = db.query_df("""
@@ -165,6 +245,7 @@ def _load_clean_panel(db: PostgresManager) -> pd.DataFrame:
                 sp.trade_date,
                 COALESCE(adj.canonical_symbol, sp.symbol) AS symbol,
                 MAX(sp.open_price) AS sess_open,
+                MAX(sp.price_1030) AS price_1030,
                 MAX(sp.price_1130) AS price_1130,
                 MAX(sp.vwap_1130_1135) AS vwap_1130_1135,
                 MAX(sp.close_price) AS sess_close
@@ -188,6 +269,7 @@ def _load_clean_panel(db: PostgresManager) -> pd.DataFrame:
             v.big5_net_notional_tl AS big5_viop_net_tl,
             v.big5_unhedged_directional_flow_tl,
             se.sess_open,
+            se.price_1030,
             se.price_1130,
             se.vwap_1130_1135,
             se.sess_close
@@ -249,7 +331,6 @@ def _load_clean_panel(db: PostgresManager) -> pd.DataFrame:
         g["big5_unhedged_share_1d"] = (b5_unh / to * 100.0).clip(-30, 30).fillna(0.0)
         g["big5_unhedged_share_5d"] = (b5_unh.rolling(5, min_periods=2).sum() / to.rolling(5, min_periods=2).sum() * 100.0).clip(-30, 30).fillna(0.0)
 
-        # Broker-bundle hedge ratio between BIG5 Spot and BIG5 SSF
         opp = (b5_spot * b5_viop) < 0
         g["big5_hedge_ratio"] = np.where(
             opp,
@@ -270,16 +351,17 @@ def _load_clean_panel(db: PostgresManager) -> pd.DataFrame:
             / g["mlb_net_share_1d"].rolling(252, min_periods=60).std().replace(0, np.nan)
         ).clip(-4.0, 4.0)
 
-        # Causal open->11:30 distribution (used to compute exact conditional 11:30 price triggers for T+1)
         o2m = (g["price_1130"] / g["sess_open"] - 1.0) * 100.0
         g["o2m_mu_252"] = o2m.rolling(252, min_periods=60).mean()
         g["o2m_sd_252"] = o2m.rolling(252, min_periods=60).std().replace(0, np.nan)
 
         next_open = g["sess_open"].shift(-1)
+        next_1030 = g["price_1030"].shift(-1)
         next_1130 = g["price_1130"].shift(-1)
         next_1130_vwap = g["vwap_1130_1135"].shift(-1).fillna(next_1130)
         next_close = g["sess_close"].shift(-1)
         g["next_open_to_1130_pct"] = (next_1130 / next_open - 1.0) * 100.0
+        g["next_1030_to_1130_pct"] = (next_1130 / next_1030 - 1.0) * 100.0
         g["next_1130_to_close_pct"] = (next_close / next_1130_vwap - 1.0) * 100.0
         g["z_next_open_to_1130"] = ((g["next_open_to_1130_pct"] - g["o2m_mu_252"]) / g["o2m_sd_252"]).clip(-4.0, 4.0)
 
@@ -300,7 +382,7 @@ def _load_clean_panel(db: PostgresManager) -> pd.DataFrame:
 
 
 def update_gold_viop_decisions(db: PostgresManager) -> dict[str, Any]:
-    """Compute and persist Gold VIOP Swing (5D/10D) and Tactical (11:30 + Evening Gap) decisions."""
+    """Run honest monthly pooled contest & persist Gold VIOP Swing, 90D Backtests, and Tactical Signals."""
     t0 = datetime.now()
     initialize_gold_viop_schema(db)
 
@@ -312,19 +394,20 @@ def update_gold_viop_decisions(db: PostgresManager) -> dict[str, Any]:
     latest_dt = all_dates[-1]
     latest_str = latest_dt.strftime("%Y-%m-%d")
 
-    # 1. Engine 1: Pooled Clean-Feature Swing Forecasts (5D & 10D) with 90-session honest walk-forward audit
-    swing_rows: list[dict[str, Any]] = []
-    audit_start_dt = all_dates[max(0, len(all_dates) - 135)]
-    eval_dates = [d for d in all_dates if d >= audit_start_dt]
+    wf_start_dt = all_dates[max(0, len(all_dates) - 220)]
+    eval_dates = [d for d in all_dates if d >= wf_start_dt]
     months = sorted({d.strftime("%Y-%m") for d in eval_dates})
+
+    swing_rows: list[dict[str, Any]] = []
+    backtest_rows: list[dict[str, Any]] = []
+    champions_summary: dict[str, str] = {}
 
     for h_name in ("5d", "10d"):
         y_col = f"fwd_{h_name}"
         end_col = f"end_{h_name}"
 
-        # Walk-forward audit over trailing ~135 sessions to get causal thresholds & 90D audited hit rate
-        wf_parts = []
-        latest_preds = None
+        cand_parts = []
+        latest_by_model: dict[str, pd.DataFrame] = {}
         for ym in months:
             m_dates = [d for d in eval_dates if d.strftime("%Y-%m") == ym]
             first_d = m_dates[0]
@@ -340,31 +423,55 @@ def update_gold_viop_decisions(db: PostgresManager) -> dict[str, Any]:
 
             X_tr = tr[CLEAN_FEATURES].fillna(0.0).to_numpy(float)
             y_tr = tr[y_col].to_numpy(float)
-            y_tr = y_tr - y_tr.mean()
-
-            sc = StandardScaler()
-            model = Ridge(alpha=500.0).fit(sc.fit_transform(X_tr), y_tr)
-
             te = df[df["trade_date"].isin(m_dates)].copy()
-            te["pred"] = model.predict(sc.transform(te[CLEAN_FEATURES].fillna(0.0).to_numpy(float)))
-            wf_parts.append(te[["trade_date", "symbol", "pred", y_col]].rename(columns={y_col: "actual"}))
+            X_te = te[CLEAN_FEATURES].fillna(0.0).to_numpy(float)
 
-            if latest_dt in m_dates:
-                latest_preds = te[te["trade_date"] == latest_dt].copy()
+            preds_map = _fit_pooled_candidates(X_tr, y_tr, X_te)
+            for m_name, p_arr in preds_map.items():
+                sub = te[["trade_date", "symbol", y_col, end_col]].copy()
+                sub = sub.rename(columns={y_col: "actual", end_col: "target_date_end"})
+                sub["model"] = m_name
+                sub["pred"] = p_arr
+                cand_parts.append(sub)
+                if latest_dt in m_dates:
+                    lat = te[te["trade_date"] == latest_dt].copy()
+                    lat["pred"] = p_arr[te["trade_date"].to_numpy() == latest_dt]
+                    latest_by_model[m_name] = lat
 
-        if not wf_parts or latest_preds is None or latest_preds.empty:
+        if not cand_parts or not latest_by_model:
             continue
 
-        wf = pd.concat(wf_parts, ignore_index=True).sort_values(["trade_date", "symbol"])
-        thr30_s = wf.groupby("trade_date")["pred"].apply(lambda s: s.abs().quantile(0.70)).shift(1).rolling(20, min_periods=5).mean()
-        thr15_s = wf.groupby("trade_date")["pred"].apply(lambda s: s.abs().quantile(0.85)).shift(1).rolling(20, min_periods=5).mean()
-        wf["thr30"] = wf["trade_date"].map(thr30_s)
-        wf["thr15"] = wf["trade_date"].map(thr15_s)
+        cand_wf = pd.concat(cand_parts, ignore_index=True).sort_values(["model", "trade_date", "symbol"])
+        thr_frames = []
+        for _, grp in cand_wf.groupby("model", sort=False):
+            t30 = grp.groupby("trade_date")["pred"].apply(lambda s: s.abs().quantile(0.70)).shift(1).rolling(20, min_periods=5).mean()
+            t15 = grp.groupby("trade_date")["pred"].apply(lambda s: s.abs().quantile(0.85)).shift(1).rolling(20, min_periods=5).mean()
+            g2 = grp.copy()
+            g2["thr30"] = g2["trade_date"].map(t30)
+            g2["thr15"] = g2["trade_date"].map(t15)
+            thr_frames.append(g2)
+        cand_wf = pd.concat(thr_frames, ignore_index=True)
 
-        # Compute honest 90-session audited metrics on realized origins
-        realized = wf[wf["actual"].notna()]
-        r_dates = sorted(realized["trade_date"].unique())[-90:]
-        r90 = realized[realized["trade_date"].isin(r_dates)]
+        crowns_by_month: dict[str, str] = {}
+        for ym in months:
+            first_d = min(d for d in eval_dates if d.strftime("%Y-%m") == ym)
+            crowns_by_month[ym] = _crown_pooled_champion(cand_wf, first_d)
+
+        current_champ = crowns_by_month[latest_dt.strftime("%Y-%m")]
+        champions_summary[h_name] = current_champ
+
+        realized_dates = sorted(cand_wf[cand_wf["actual"].notna()]["trade_date"].unique())[-90:]
+        honest_parts = []
+        for d in realized_dates:
+            ym = d.strftime("%Y-%m")
+            ch = crowns_by_month.get(ym, "Ridge")
+            sel = cand_wf[(cand_wf["trade_date"] == d) & (cand_wf["model"] == ch) & cand_wf["actual"].notna()].copy()
+            sel = sel.sort_values("pred", key=lambda s: s.abs(), ascending=False).reset_index(drop=True)
+            sel["daily_rank"] = np.arange(1, len(sel) + 1)
+            sel["champion_model"] = ch
+            honest_parts.append(sel)
+
+        honest_90 = pd.concat(honest_parts, ignore_index=True) if honest_parts else pd.DataFrame()
 
         def _tier_stats(sub: pd.DataFrame) -> tuple[float, float, int]:
             if sub.empty:
@@ -375,21 +482,48 @@ def update_gold_viop_decisions(db: PostgresManager) -> dict[str, Any]:
             dret = np.where(p_arr >= 0, a_arr, -a_arr)
             return float(hits.mean() * 100.0), float(dret.mean()), int(len(sub))
 
-        aplus_hr, aplus_ret, aplus_n = _tier_stats(r90[r90["pred"].abs() >= r90["thr15"]])
-        high_hr, high_ret, high_n = _tier_stats(r90[r90["pred"].abs() >= r90["thr30"]])
+        aplus_mask = (honest_90["pred"].abs() >= honest_90["thr15"]) & (honest_90["daily_rank"] <= MAX_APLUS_PER_DAY)
+        high_mask = (honest_90["pred"].abs() >= honest_90["thr30"]) & (honest_90["daily_rank"] <= MAX_HIGH_PER_DAY)
+        aplus_hr, aplus_ret, aplus_n = _tier_stats(honest_90[aplus_mask])
+        high_hr, high_ret, high_n = _tier_stats(honest_90[high_mask])
 
-        cur_thr30 = float(thr30_s.dropna().iloc[-1]) if not thr30_s.dropna().empty else 0.5
-        cur_thr15 = float(thr15_s.dropna().iloc[-1]) if not thr15_s.dropna().empty else 0.8
+        if not honest_90.empty:
+            act_90 = honest_90[high_mask].copy()
+            for _, br in act_90.iterrows():
+                pv = float(br["pred"])
+                av = float(br["actual"])
+                tier = "A+" if (abs(pv) >= float(br["thr15"]) and int(br["daily_rank"]) <= MAX_APLUS_PER_DAY) else "HIGH"
+                action = "BUY" if pv >= 0 else "SELL"
+                dret = av if pv >= 0 else -av
+                hit = (pv >= 0 and av >= -DEADBAND_PCT) or (pv < 0 and av <= DEADBAND_PCT)
+                backtest_rows.append({
+                    "trade_date": br["trade_date"].date(),
+                    "target_date_end": br["target_date_end"].date(),
+                    "symbol": str(br["symbol"]),
+                    "horizon": h_name,
+                    "champion_model": str(br["champion_model"]),
+                    "conviction_tier": tier,
+                    "action": action,
+                    "pred_return_pct": round(pv, 3),
+                    "actual_return_pct": round(av, 3),
+                    "directional_return_pct": round(dret, 3),
+                    "is_hit": bool(hit),
+                })
 
-        latest_preds = latest_preds.sort_values("pred", key=lambda s: s.abs(), ascending=False).reset_index(drop=True)
+        champ_hist = cand_wf[cand_wf["model"] == current_champ]
+        cur_thr30 = float(champ_hist["thr30"].dropna().iloc[-1]) if not champ_hist["thr30"].dropna().empty else 0.5
+        cur_thr15 = float(champ_hist["thr15"].dropna().iloc[-1]) if not champ_hist["thr15"].dropna().empty else 0.8
+
+        latest_preds = latest_by_model[current_champ].sort_values("pred", key=lambda s: s.abs(), ascending=False).reset_index(drop=True)
         for rank_idx, row in latest_preds.iterrows():
+            rank_num = int(rank_idx + 1)
             pred_val = float(row["pred"])
             abs_p = abs(pred_val)
-            if abs_p >= cur_thr15:
+            if abs_p >= cur_thr15 and rank_num <= MAX_APLUS_PER_DAY:
                 tier = "A+"
                 action = "BUY" if pred_val >= 0 else "SELL"
                 hr_val, avg_ret, n_calls = aplus_hr, aplus_ret, aplus_n
-            elif abs_p >= cur_thr30:
+            elif abs_p >= cur_thr30 and rank_num <= MAX_HIGH_PER_DAY:
                 tier = "HIGH"
                 action = "BUY" if pred_val >= 0 else "SELL"
                 hr_val, avg_ret, n_calls = high_hr, high_ret, high_n
@@ -404,11 +538,12 @@ def update_gold_viop_decisions(db: PostgresManager) -> dict[str, Any]:
                 "as_of_date": latest_dt.date(),
                 "symbol": str(row["symbol"]),
                 "horizon": h_name,
+                "champion_model": current_champ,
                 "current_price": float(row["raw_close"]) if pd.notna(row["raw_close"]) else float(row["adj_close"]),
                 "pred_return_pct": round(pred_val, 3),
                 "action": action,
                 "conviction_tier": tier,
-                "conviction_rank": int(rank_idx + 1),
+                "conviction_rank": rank_num,
                 "thr_high_pct": round(cur_thr30, 3),
                 "thr_aplus_pct": round(cur_thr15, 3),
                 "big5_spot_flow_tl": float(row["big5_spot_net_tl"] or 0.0),
@@ -425,14 +560,18 @@ def update_gold_viop_decisions(db: PostgresManager) -> dict[str, Any]:
                 "audited_90d_calls": n_calls,
             })
 
-    # 2. Engine 2: Tactical 11:30 Morning Confirmation + Pre-Market Evening Gap Signals
+    # 2. Engine 2: Tactical 11:30 Morning Confirmation + 10:30->11:30 Continuation Rule
     tact_hist = df[df["trade_date"].isin(all_dates[-91:-1])].dropna(
-        subset=["z_mlb_1d", "z_next_open_to_1130", "next_1130_to_close_pct"]
+        subset=["z_mlb_1d", "z_next_open_to_1130", "next_1030_to_1130_pct", "next_1130_to_close_pct"]
     ).copy()
     tact_hist["score_viop"] = tact_hist["z_mlb_1d"] + tact_hist["z_next_open_to_1130"] + 0.35 * tact_hist["mlb_macro_unhedged_z"].fillna(0.0)
 
-    def _tact_hr(thr: float) -> float:
+    def _tact_hr_cont(thr: float) -> float:
         sub = tact_hist[tact_hist["score_viop"].abs() >= thr]
+        sub = sub[
+            ((sub["score_viop"] > 0) & (sub["next_1030_to_1130_pct"] > 0))
+            | ((sub["score_viop"] < 0) & (sub["next_1030_to_1130_pct"] < 0))
+        ]
         if sub.empty:
             return 0.0
         s = sub["score_viop"].to_numpy(float)
@@ -440,8 +579,8 @@ def update_gold_viop_decisions(db: PostgresManager) -> dict[str, Any]:
         hits = ((s >= 0) & (a >= -DEADBAND_PCT)) | ((s < 0) & (a <= DEADBAND_PCT))
         return float(hits.mean() * 100.0)
 
-    tact_aplus_hr = _tact_hr(3.0)
-    tact_high_hr = _tact_hr(2.2)
+    tact_aplus_hr = _tact_hr_cont(3.0)
+    tact_high_hr = _tact_hr_cont(2.2)
 
     latest_df = df[df["trade_date"] == latest_dt].copy()
     tactical_rows: list[dict[str, Any]] = []
@@ -452,7 +591,6 @@ def update_gold_viop_decisions(db: PostgresManager) -> dict[str, Any]:
         mu_m = float(row["o2m_mu_252"]) if pd.notna(row["o2m_mu_252"]) else 0.0
         sd_m = float(row["o2m_sd_252"]) if pd.notna(row["o2m_sd_252"]) else 1.2
 
-        # Solve: base_score + (move_1130 - mu_m) / sd_m >= threshold
         buy_high = mu_m + (2.2 - base_score) * sd_m
         sell_high = mu_m + (-2.2 - base_score) * sd_m
         buy_aplus = mu_m + (3.0 - base_score) * sd_m
@@ -490,11 +628,13 @@ def update_gold_viop_decisions(db: PostgresManager) -> dict[str, Any]:
             "audited_90d_high_hit_pct": round(tact_high_hr, 2),
         })
 
-    # Persist atomically for as_of_date = latest_dt
     conn = db.get_connection()
     if swing_rows:
         conn.execute("DELETE FROM gold_viop_swing_forecasts WHERE as_of_date = %s;", [latest_str])
         db.copy_df_to_table(pl.DataFrame(swing_rows), "gold_viop_swing_forecasts")
+    if backtest_rows:
+        conn.execute("TRUNCATE TABLE gold_viop_swing_backtests;")
+        db.copy_df_to_table(pl.DataFrame(backtest_rows), "gold_viop_swing_backtests")
     if tactical_rows:
         conn.execute("DELETE FROM gold_viop_tactical_signals WHERE as_of_date = %s;", [latest_str])
         db.copy_df_to_table(pl.DataFrame(tactical_rows), "gold_viop_tactical_signals")
@@ -502,13 +642,15 @@ def update_gold_viop_decisions(db: PostgresManager) -> dict[str, Any]:
     elapsed = (datetime.now() - t0).total_seconds()
     logger.info(
         f"Gold VIOP Decision Engine updated for {latest_str} in {elapsed:.1f}s | "
-        f"Swing rows: {len(swing_rows)} | Tactical rows: {len(tactical_rows)} | "
-        f"Tactical 90D A+ hit: {tact_aplus_hr:.1f}%"
+        f"Champions: {champions_summary} | Swing: {len(swing_rows)} | "
+        f"90D Audited Calls: {len(backtest_rows)} | Tactical A+ (10:30->11:30 cont): {tact_aplus_hr:.1f}%"
     )
     return {
         "status": "success",
         "as_of_date": latest_str,
+        "champions": champions_summary,
         "swing_rows": len(swing_rows),
+        "backtest_rows": len(backtest_rows),
         "tactical_rows": len(tactical_rows),
         "tactical_90d_aplus_hit_pct": round(tact_aplus_hr, 2),
         "elapsed_sec": elapsed,

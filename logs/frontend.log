@@ -3,7 +3,8 @@
 > vite
 
 
-  VITE v5.4.21  ready in 202 ms
+  VITE v5.4.21  ready in 113 ms
 
   ➜  Local:   http://localhost:5173/
   ➜  Network: http://192.168.178.55:5173/
+7:27:40 PM [vite] hmr update /src/components/ViopDecisionPanel.tsx, /src/index.css

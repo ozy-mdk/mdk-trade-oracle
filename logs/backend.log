@@ -23,3 +23,97 @@ INFO:     Finished server process [80161]
 INFO:     Started server process [80432]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
+INFO:     127.0.0.1:49439 - "GET /api/v1/market/summary?symbol=THYAO&broker_id=MLB&trade_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49451 - "GET /api/v1/market/shock-days?threshold_pct=0.03 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49452 - "GET /api/v1/market/candles?symbol=THYAO&interval=1d&broker_id=MLB&limit=1000 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49440 - "GET /api/v1/tertip/horizons?symbol=THYAO&broker_id=MLB&trade_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49455 - "GET /api/v1/meta/instruments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49457 - "GET /api/v1/meta/brokers HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49459 - "GET /api/v1/meta/date-range HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49454 - "GET /api/v1/tertip/horizons?symbol=THYAO&broker_id=MLB&trade_date=2026-09-29 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49453 - "GET /api/v1/market/summary?symbol=THYAO&broker_id=MLB&trade_date=2026-09-29 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49461 - "GET /api/v1/market/candles?symbol=THYAO&interval=1d&broker_id=MLB&limit=1000 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49465 - "GET /api/v1/tertip/horizons?symbol=THYAO&broker_id=MLB&trade_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49464 - "GET /api/v1/market/summary?symbol=THYAO&broker_id=MLB&trade_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49469 - "GET /api/v1/tertip/timeseries?symbol=THYAO&broker_id=MLB&limit_days=1500 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49471 - "GET /api/v1/tertip/portfolio?broker_id=MLB&trade_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49476 - "GET /api/v1/intraday/universe HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49478 - "GET /api/v1/intraday/ledger?symbol=GARAN&limit=2000 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49477 - "GET /api/v1/intraday/signal?symbol=GARAN HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49479 - "GET /api/v1/intraday/tournament?symbol=GARAN HTTP/1.1" 200 OK
+[01/01/27 20:53:30] INFO     Synced precomputed Timestral-209M + Policy C Gold  
+                             bundle (29 symbols) to PostgreSQL.                 
+[01/01/27 20:53:31] INFO     Synced precomputed Timestral-209M + Policy C Gold  
+                             bundle (29 symbols) to PostgreSQL.                 
+INFO:     127.0.0.1:49438 - "GET /api/v1/tertip/ml-forecast?symbol=THYAO&model_type=auto HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49486 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=THYAO&horizon=1d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49485 - "GET /api/v1/tertip/multi-horizon/forecast?symbol=THYAO&fresh=false&eval_sessions=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49484 - "GET /api/v1/tertip/news-regime?symbol=THYAO&limit=12 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49450 - "GET /api/v1/tertip/ml-forecast?symbol=THYAO&model_type=auto HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49489 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=THYAO&horizon=3d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49500 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=THYAO&horizon=3d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49584 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=ASELS&horizon=3d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49583 - "GET /api/v1/tertip/multi-horizon/forecast?symbol=ASELS&fresh=false&eval_sessions=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49582 - "GET /api/v1/tertip/news-regime?symbol=ASELS&limit=12 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49587 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=ASELS&horizon=1d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49590 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=ASELS&horizon=5d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49592 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=ASELS&horizon=10d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49594 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=ASELS&horizon=15d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49596 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=ASELS&horizon=30d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'scripts/experiments/experiment_triple_barrier_microstructure.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [80432]
+INFO:     Started server process [82291]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/experiments/experiment_triple_barrier_microstructure.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [82291]
+INFO:     Started server process [82316]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'src/mdk_trading_oracle/data/gold/viop_decision_engine.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [82316]
+INFO:     Started server process [82752]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:49781 - "GET /api/v1/market/shock-days?threshold_pct=0.03 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49782 - "GET /api/v1/market/candles?symbol=THYAO&interval=1d&broker_id=MLB&limit=1000 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49785 - "GET /api/v1/meta/instruments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49792 - "GET /api/v1/meta/brokers HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49784 - "GET /api/v1/tertip/horizons?symbol=THYAO&broker_id=MLB&trade_date=2026-09-29 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49794 - "GET /api/v1/meta/date-range HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49796 - "GET /api/v1/market/candles?symbol=THYAO&interval=1d&broker_id=MLB&limit=1000 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49783 - "GET /api/v1/market/summary?symbol=THYAO&broker_id=MLB&trade_date=2026-09-29 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49800 - "GET /api/v1/tertip/horizons?symbol=THYAO&broker_id=MLB&trade_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49799 - "GET /api/v1/market/summary?symbol=THYAO&broker_id=MLB&trade_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49806 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=THYAO&horizon=1d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49804 - "GET /api/v1/tertip/news-regime?symbol=THYAO&limit=12 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49811 - "GET /api/v1/intraday/universe HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49813 - "GET /api/v1/intraday/ledger?symbol=GARAN&limit=2000 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49812 - "GET /api/v1/intraday/signal?symbol=GARAN HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49814 - "GET /api/v1/intraday/tournament?symbol=GARAN HTTP/1.1" 200 OK
+[01/01/27 21:29:43] INFO     Synced precomputed Timestral-209M + Policy C Gold  
+                             bundle (29 symbols) to PostgreSQL.                 
+INFO:     127.0.0.1:49780 - "GET /api/v1/tertip/ml-forecast?symbol=THYAO&model_type=auto HTTP/1.1" 200 OK
+[01/01/27 21:29:48] INFO     Synced precomputed Timestral-209M + Policy C Gold  
+                             bundle (29 symbols) to PostgreSQL.                 
+INFO:     127.0.0.1:49805 - "GET /api/v1/tertip/multi-horizon/forecast?symbol=THYAO&fresh=false&eval_sessions=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49819 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=THYAO&horizon=3d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49823 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=THYAO&horizon=5d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49825 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=THYAO&horizon=10d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49828 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=THYAO&horizon=15d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49839 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=AKBNK&horizon=15d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49838 - "GET /api/v1/tertip/multi-horizon/forecast?symbol=AKBNK&fresh=false&eval_sessions=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49835 - "GET /api/v1/tertip/news-regime?symbol=AKBNK&limit=12 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49846 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=ASELS&horizon=15d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49845 - "GET /api/v1/tertip/multi-horizon/forecast?symbol=ASELS&fresh=false&eval_sessions=90&target_date=2026-12-11 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49844 - "GET /api/v1/tertip/news-regime?symbol=ASELS&limit=12 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49849 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=ASELS&horizon=1d&limit=90&target_date=2026-12-11 HTTP/1.1" 200 OK

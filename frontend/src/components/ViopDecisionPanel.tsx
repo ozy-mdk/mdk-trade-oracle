@@ -215,7 +215,7 @@ export const ViopDecisionPanel: React.FC<ViopDecisionPanelProps> = ({
           )}
           {activeTab === 'tactical_1130' && auditedTactAplus !== null && auditedTactAplus !== undefined && (
             <span className="text-slate-400">
-              Audited 90D A+ (11:30→Close):{' '}
+              Audited 90D A+ (10:30→11:30 Cont.):{' '}
               <strong className="text-emerald-400">{auditedTactAplus.toFixed(1)}%</strong>
             </span>
           )}
