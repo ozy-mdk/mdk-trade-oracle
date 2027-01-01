@@ -104,16 +104,19 @@ class BronzeIngestor:
             if not f.is_file():
                 continue
             path_str = f.as_posix()
-            # Ignore hidden files, manifests, non-trade subdirectories, and non-data extensions
+            # Ignore hidden files, manifests, non-trade subdirectories, archives, and non-data extensions
             if (
                 f.name.startswith(".")
                 or f.name.startswith("manifest")
                 or f.name.startswith("batch_manifest")
+                or "/__MACOSX/" in path_str
                 or "/mysql/" in path_str
                 or "/central_bank_interest_rates/" in path_str
                 or "/benchmarks/" in path_str
                 or "/corporate_actions/" in path_str
                 or "/bist_30_list_with_changes/" in path_str
+                or "/event_calendar/" in path_str
+                or "/mdk_december_26_part" in path_str
                 or f.name.endswith(".py")
                 or f.name.endswith(".yaml")
                 or f.name.endswith(".yml")
@@ -121,6 +124,10 @@ class BronzeIngestor:
                 or f.name.endswith(".md")
                 or f.name.endswith(".xlsx")
                 or f.name.endswith(".xls")
+                or f.name.endswith(".zip")
+                or f.name.endswith(".tar")
+                or f.name.endswith(".gz")
+                or f.name.endswith(".tgz")
             ):
                 continue
             discovered.append(self._extract_file_metadata(f))
@@ -181,9 +188,13 @@ class BronzeIngestor:
             "SELECT file_path, file_size_bytes, file_mtime_epoch, trade_date, rows_ingested FROM bronze_ingestion_log;"
         ).fetchall()
 
-        logged_map: Dict[str, Tuple[int, float]] = {r[0]: (int(r[1]), float(r[2])) for r in logged_rows}
+        logged_map: Dict[str, Tuple[int, float]] = {
+            r[0]: (int(r[1] or 0), float(r[2] or 0.0)) for r in logged_rows
+        }
         # Exact duplicate detection across aliases (same trade date and same size with successful rows)
-        logged_date_sizes = {(str(r[3]), int(r[1])) for r in logged_rows if r[3] is not None and int(r[4] or 0) > 0}
+        logged_date_sizes = {
+            (str(r[3]), int(r[1] or 0)) for r in logged_rows if r[3] is not None and int(r[4] or 0) > 0
+        }
 
         pending: List[Dict[str, Any]] = []
         seen_in_batch = set()

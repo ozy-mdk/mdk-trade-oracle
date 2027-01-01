@@ -2481,3 +2481,387 @@ INFO:     Finished server process [46604]
 INFO:     Started server process [47438]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/agents/score_agentic_news_regimes.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [47438]
+INFO:     Started server process [48418]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/agents/score_agentic_news_regimes.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [48418]
+INFO:     Started server process [48708]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/agents/score_agentic_news_regimes.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [48708]
+INFO:     Started server process [49011]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'tests/test_agentic_news.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [49011]
+INFO:     Started server process [49283]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:53859 - "GET /api/v1/tertip/news-regime?symbol=TUPRS&limit=40 HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'scripts/experiments/experiment_timestral_news_covariates.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [49283]
+INFO:     Started server process [50143]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/experiments/experiment_news_learned_layer.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [50143]
+INFO:     Started server process [51716]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/experiments/experiment_news_learned_layer.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [51716]
+INFO:     Started server process [51788]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'tests/test_agentic_news.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [51788]
+INFO:     Started server process [51869]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'tests/test_agentic_news.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [51869]
+INFO:     Started server process [52211]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/experiments/tournament_variants.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [52211]
+INFO:     Started server process [52465]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/experiments/experiment_timestral_news_covariates.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [52465]
+INFO:     Started server process [52703]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/experiments/experiment_news_decay_remedies.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [52703]
+INFO:     Started server process [53020]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/experiments/experiment_timestral_news_covariates.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [53020]
+INFO:     Started server process [53258]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/agents/shadow_news_forecasts.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [53258]
+INFO:     Started server process [53317]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [53317]
+INFO:     Started server process [54497]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [54497]
+INFO:     Started server process [54648]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'tests/test_agentic_news.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [54648]
+INFO:     Started server process [54840]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+[11/01/26 23:50:07] WARNING  Could not sync Timestral Gold bundle to DB: value  
+                             too long for type character varying(32)            
+[11/01/26 23:50:08] WARNING  Could not sync Timestral Gold bundle to DB: value  
+                             too long for type character varying(32)            
+INFO:     127.0.0.1:56351 - "GET /api/v1/tertip/ml-forecast?symbol=ASELS HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56354 - "GET /api/v1/tertip/news-regime?symbol=ASELS&limit=1 HTTP/1.1" 200 OK
+[11/01/26 23:50:12] WARNING  Could not sync Timestral Gold bundle to DB: value  
+                             too long for type character varying(32)            
+INFO:     127.0.0.1:56355 - "GET /api/v1/tertip/multi-horizon/forecast?symbol=ASELS HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'tests/test_agentic_news.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [54840]
+INFO:     Started server process [55014]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+[11/01/26 23:51:43] INFO     Synced precomputed Timestral-209M + Policy C Gold  
+                             bundle (6 symbols) to PostgreSQL.                  
+INFO:     127.0.0.1:56393 - "GET /api/v1/tertip/ml-forecast?symbol=GARAN HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56396 - "GET /api/v1/tertip/news-regime?symbol=GARAN&limit=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56477 - "GET /api/v1/market/shock-days?threshold_pct=0.03 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56478 - "GET /api/v1/market/candles?symbol=THYAO&interval=1d&broker_id=MLB&limit=1000 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56481 - "GET /api/v1/meta/instruments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56483 - "GET /api/v1/meta/brokers HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56485 - "GET /api/v1/meta/date-range HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56480 - "GET /api/v1/tertip/horizons?symbol=THYAO&broker_id=MLB&trade_date=2026-09-29 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56479 - "GET /api/v1/market/summary?symbol=THYAO&broker_id=MLB&trade_date=2026-09-29 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56489 - "GET /api/v1/market/candles?symbol=THYAO&interval=1d&broker_id=MLB&limit=1000 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56492 - "GET /api/v1/tertip/horizons?symbol=THYAO&broker_id=MLB&trade_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56491 - "GET /api/v1/market/summary?symbol=THYAO&broker_id=MLB&trade_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56498 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=THYAO&horizon=1d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56496 - "GET /api/v1/tertip/news-regime?symbol=THYAO&limit=12 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56497 - "GET /api/v1/tertip/multi-horizon/forecast?symbol=THYAO&fresh=false&eval_sessions=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56476 - "GET /api/v1/tertip/ml-forecast?symbol=THYAO&model_type=auto HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56506 - "GET /api/v1/tertip/ml-forecast?symbol=THYAO&model_type=auto HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56507 - "GET /api/v1/market/shock-days?threshold_pct=0.03 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56508 - "GET /api/v1/market/candles?symbol=THYAO&interval=1d&broker_id=MLB&limit=1000 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56513 - "GET /api/v1/meta/instruments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56514 - "GET /api/v1/meta/brokers HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56515 - "GET /api/v1/meta/date-range HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56517 - "GET /api/v1/market/candles?symbol=THYAO&interval=1d&broker_id=MLB&limit=1000 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56512 - "GET /api/v1/tertip/horizons?symbol=THYAO&broker_id=MLB&trade_date=2026-09-29 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56511 - "GET /api/v1/market/summary?symbol=THYAO&broker_id=MLB&trade_date=2026-09-29 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56521 - "GET /api/v1/tertip/horizons?symbol=THYAO&broker_id=MLB&trade_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56520 - "GET /api/v1/market/summary?symbol=THYAO&broker_id=MLB&trade_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56526 - "GET /api/v1/tertip/multi-horizon/forecast?symbol=THYAO&fresh=false&eval_sessions=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56527 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=THYAO&horizon=1d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56525 - "GET /api/v1/tertip/news-regime?symbol=THYAO&limit=12 HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [55014]
+INFO:     Started server process [55428]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+[11/01/26 23:58:25] INFO     Synced precomputed Timestral-209M + Policy C Gold  
+                             bundle (6 symbols) to PostgreSQL.                  
+INFO:     127.0.0.1:56542 - "GET /api/v1/tertip/ml-forecast?symbol=THYAO HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56545 - "GET /api/v1/tertip/multi-horizon/forecast?symbol=ASELS HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56546 - "GET /api/v1/tertip/multi-horizon/opportunities HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [55428]
+INFO:     Started server process [56338]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [56338]
+INFO:     Started server process [56849]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [56849]
+INFO:     Started server process [57150]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [57150]
+INFO:     Started server process [57465]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+[11/02/26 00:39:28] INFO     Synced precomputed Timestral-209M + Policy C Gold  
+                             bundle (29 symbols) to PostgreSQL.                 
+INFO:     127.0.0.1:57112 - "GET /api/v1/tertip/ml-forecast?symbol=AEFES HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57143 - "GET /api/v1/market/shock-days?threshold_pct=0.03 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57144 - "GET /api/v1/market/candles?symbol=THYAO&interval=1d&broker_id=MLB&limit=1000 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57147 - "GET /api/v1/meta/instruments HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57149 - "GET /api/v1/meta/brokers HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57151 - "GET /api/v1/meta/date-range HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57146 - "GET /api/v1/tertip/horizons?symbol=THYAO&broker_id=MLB&trade_date=2026-09-29 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57145 - "GET /api/v1/market/summary?symbol=THYAO&broker_id=MLB&trade_date=2026-09-29 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57153 - "GET /api/v1/market/candles?symbol=THYAO&interval=1d&broker_id=MLB&limit=1000 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57157 - "GET /api/v1/tertip/horizons?symbol=THYAO&broker_id=MLB&trade_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57156 - "GET /api/v1/market/summary?symbol=THYAO&broker_id=MLB&trade_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57142 - "GET /api/v1/tertip/ml-forecast?symbol=THYAO&model_type=auto HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57162 - "GET /api/v1/market/summary?symbol=THYAO&broker_id=MLB&trade_date=2026-10-23 HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'src/mdk_trading_oracle/models/news_layer.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [57465]
+INFO:     Started server process [58137]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:57168 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=THYAO&horizon=1d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57166 - "GET /api/v1/tertip/news-regime?symbol=THYAO&limit=12 HTTP/1.1" 200 OK
+[11/02/26 00:42:25] INFO     Synced precomputed Timestral-209M + Policy C Gold  
+                             bundle (29 symbols) to PostgreSQL.                 
+INFO:     127.0.0.1:57167 - "GET /api/v1/tertip/multi-horizon/forecast?symbol=THYAO&fresh=false&eval_sessions=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [58137]
+INFO:     Started server process [58191]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:57181 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=AKBNK&horizon=1d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57179 - "GET /api/v1/tertip/news-regime?symbol=AKBNK&limit=12 HTTP/1.1" 200 OK
+[11/02/26 00:43:18] INFO     Synced precomputed Timestral-209M + Policy C Gold  
+                             bundle (29 symbols) to PostgreSQL.                 
+INFO:     127.0.0.1:57180 - "GET /api/v1/tertip/multi-horizon/forecast?symbol=AKBNK&fresh=false&eval_sessions=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57191 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=AKBNK&horizon=3d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57196 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=AKBNK&horizon=10d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57210 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=GARAN&horizon=10d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57209 - "GET /api/v1/tertip/multi-horizon/forecast?symbol=GARAN&fresh=false&eval_sessions=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57208 - "GET /api/v1/tertip/news-regime?symbol=GARAN&limit=12 HTTP/1.1" 200 OK
+[11/02/26 00:47:45] INFO     Synced precomputed Timestral-209M + Policy C Gold  
+                             bundle (29 symbols) to PostgreSQL.                 
+INFO:     127.0.0.1:57250 - "GET /api/v1/tertip/ml-forecast?symbol=BIMAS HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57339 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=GARAN&horizon=15d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'scripts/agents/score_agentic_news_regimes.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [58191]
+INFO:     Started server process [58947]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'src/mdk_trading_oracle/models/news_layer.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [58947]
+INFO:     Started server process [59586]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'tests/test_agentic_news.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [59586]
+INFO:     Started server process [59758]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [59758]
+INFO:     Started server process [60178]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'tests/test_agentic_news.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [60178]
+INFO:     Started server process [60229]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [60229]
+INFO:     Started server process [60706]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:58048 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=GARAN&horizon=1d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58071 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=GARAN&horizon=10d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [60706]
+INFO:     Started server process [60918]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+[11/02/26 01:19:59] INFO     Synced precomputed Timestral-209M + Policy C Gold  
+                             bundle (29 symbols) to PostgreSQL.                 
+INFO:     127.0.0.1:58080 - "GET /api/v1/tertip/ml-forecast?symbol=TUPRS HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58315 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=GARAN&horizon=1d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58318 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=GARAN&horizon=3d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58320 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=GARAN&horizon=5d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58322 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=GARAN&horizon=10d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58340 - "GET /api/v1/tertip/multi-horizon/backtest?symbol=AKBNK&horizon=10d&limit=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58339 - "GET /api/v1/tertip/multi-horizon/forecast?symbol=AKBNK&fresh=false&eval_sessions=90&target_date=2026-10-23 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58336 - "GET /api/v1/tertip/news-regime?symbol=AKBNK&limit=12 HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [60918]
+INFO:     Started server process [63908]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+[11/02/26 02:11:31] INFO     Synced precomputed Timestral-209M + Policy C Gold  
+                             bundle (29 symbols) to PostgreSQL.                 
+INFO:     127.0.0.1:59910 - "GET /api/v1/tertip/ml-forecast?symbol=KCHOL HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [63908]
+INFO:     Started server process [64696]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+[11/02/26 02:28:55] INFO     Synced precomputed Timestral-209M + Policy C Gold  
+                             bundle (29 symbols) to PostgreSQL.                 
+INFO:     127.0.0.1:60102 - "GET /api/v1/tertip/ml-forecast?symbol=SISE HTTP/1.1" 200 OK
+WARNING:  StatReload detected changes in 'scripts/generate_timestral_gold_bundle.py'. Reloading...
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [64696]
+INFO:     Started server process [65960]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [65960]
+INFO:     Stopping reloader process [29510]
