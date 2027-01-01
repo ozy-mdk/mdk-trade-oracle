@@ -182,6 +182,11 @@ def initialize_bronze_schema(db: PostgresManager) -> None:
         );
     """)
 
+    # VIOP Futures Bronze schema (isolated from Spot tables)
+    from mdk_trading_oracle.data.bronze.viop_schema import initialize_bronze_viop_schema
+
+    initialize_bronze_viop_schema(db)
+
     # Sync reference data from YAML configs
     sync_reference_data(db)
     logger.info("Bronze schemas initialized successfully.")

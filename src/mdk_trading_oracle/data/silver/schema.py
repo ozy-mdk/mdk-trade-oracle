@@ -524,7 +524,12 @@ def initialize_silver_schema(db: PostgresManager) -> None:
         );
     """)
 
+    # 17. Silver VIOP Futures Tables (Daily, Broker, XU030 Macro)
+    from mdk_trading_oracle.data.silver.viop_schema import initialize_silver_viop_schema
+
+    initialize_silver_viop_schema(db)
+
     logger.info(
         "Silver schemas initialized for all core aggregation, candlestick, macro, benchmark, tertip FIFO, "
-        "and corporate action adjustment tables."
+        "corporate action adjustment, and VIOP futures tables."
     )
