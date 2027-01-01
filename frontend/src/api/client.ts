@@ -298,6 +298,7 @@ export interface ViopSwingItem {
   as_of_date: string;
   symbol: string;
   horizon: string;
+  champion_model?: string;
   current_price: number | null;
   pred_return_pct: number;
   action: 'BUY' | 'SELL' | 'WAIT';
@@ -315,6 +316,20 @@ export interface ViopSwingItem {
   audited_90d_hit_rate_pct: number | null;
   audited_90d_avg_ret_pct: number | null;
   audited_90d_calls: number | null;
+}
+
+export interface ViopSwingBacktestItem {
+  trade_date: string;
+  target_date_end: string;
+  symbol: string;
+  horizon: string;
+  champion_model: string;
+  conviction_tier: 'A+' | 'HIGH';
+  action: 'BUY' | 'SELL';
+  pred_return_pct: number;
+  actual_return_pct: number;
+  directional_return_pct: number;
+  is_hit: boolean;
 }
 
 export interface ViopTacticalItem {
@@ -349,6 +364,8 @@ export interface ViopDecisionRadarResponse {
   macro: ViopMacroBanner | null;
   swing_5d: ViopSwingItem[];
   swing_10d: ViopSwingItem[];
+  swing_5d_backtest?: ViopSwingBacktestItem[];
+  swing_10d_backtest?: ViopSwingBacktestItem[];
   tactical_1130: ViopTacticalItem[];
 }
 

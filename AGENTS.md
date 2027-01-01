@@ -210,6 +210,14 @@ To allow seamless portability across different team members' local machines:
   ```bash
   .venv/bin/python scripts/run_pipeline.py --target gold
   ```
+- **VIOP Futures Bronze & Silver Ingestion (30 BIST 30 SSFs + `F_XU030`)**:
+  ```bash
+  .venv/bin/python scripts/load_viop.py [--workers 8] [--bronze-ticks-since 2026-10-01]
+  ```
+- **Gold VIOP Two-Engine Decision System (5D/10D Pooled Contest + 11:30 Tactical)**:
+  ```bash
+  .venv/bin/python scripts/run_viop_gold.py
+  ```
 - **Stochastic Risk Band Calibration (after tournament re-crowning)**:
   ```bash
   .venv/bin/python scripts/calibrate_volatility_bands.py            # report + write config/volatility_calibration.yaml
@@ -241,3 +249,16 @@ To allow seamless portability across different team members' local machines:
 - **Provider-neutral LLM access.** Code calls `agents/providers.py`, and everything provider-specific is in `config/agents.yaml`.
 - **Shadow mode.** News signals reach a forecast only through `forecast_layer` in `config/agents.yaml`, and only after being graded on the production base (D-023).
 - **Gold bundle.** `scripts/generate_timestral_gold_bundle.py` builds a candidate and compares it with what is published; `--publish` makes it live.
+
+---
+
+## 11. VIOP Futures Medallion Layer & Two-Engine Decision System (2027-01-01)
+- **Isolated Bronze & Silver VIOP Tables** (`data/bronze/viop_schema.py`, `data/silver/viop_schema.py`, `data/viop/pipeline.py`):
+  - `bronze_viop_trades` (hypertable, 7-day chunks, naive TRT timestamps, multipliers `100` for SSFs / `10` for `XU030`) + `bronze_viop_ingestion_log`.
+  - `silver_viop_daily_summary` (strictly separates regular `< 18:30`, evening `>= 19:00`, and pre-open `< 09:55 TRT`; computes annualized basis vs Spot & TCMB repo `excess_basis_pct`, `days_to_expiry`, `roll_ratio`, and unhedged `BIG5`/`MLB` directional flows).
+  - `silver_viop_daily_broker_summary` (broker-level Spot vs SSF cash-and-carry arbitrage decomposition: `combined_directional_flow_tl`, `hedge_ratio`).
+  - `silver_viop_xu030_macro_daily` (`F_XU030` vs BIST 30 aggregate Spot macro hedge ratio, excess basis, evening session return, pre-open drift).
+- **Gold VIOP Two-Engine Decision System** (`data/gold/viop_decision_engine.py`, wired into `MedallionPipeline.run_gold()`, zero news features):
+  - **Engine 1 (`gold_viop_swing_forecasts`, `gold_viop_swing_backtests`)**: 12 clean stationary Spot+VIOP features trained pooled across all 30 BIST 30 stocks for `5d` and `10d`, with honest monthly pooled crowning (`Ridge`, `Huber`, `LightGBM`, `Ensemble`) and causal high-conviction gating (`A+` = Top 15%, `HIGH` = Top 30%, `WAIT` = bottom 70%).
+  - **Engine 2 (`gold_viop_tactical_signals`)**: Conditional `11:30 -> Close` triggers combining stock `MLB` Z-score + VIOP `MLB` Macro Unhedged Z-score (`BIST 30 Spot + F_XU030`), plus Pre-Market `F_XU030` evening gap entry tags (`FADE_REBOUND_ENTRY` vs `GAP_CHASING_CAUTION`).
+- **Serving**: `GET /api/v1/viop/decision-radar` rendered in `frontend/src/components/ViopDecisionPanel.tsx` atop `OpportunityActionsDashboard.tsx`.

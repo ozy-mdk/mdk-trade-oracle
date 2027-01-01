@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   fetchViopDecisionRadar,
   ViopSwingItem,
+  ViopSwingBacktestItem,
   ViopTacticalItem,
 } from '../api/client';
 import { formatTL } from '../utils/formatters';
@@ -31,6 +32,7 @@ export const ViopDecisionPanel: React.FC<ViopDecisionPanelProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<EngineTab>('swing_10d');
   const [showWaitRows, setShowWaitRows] = useState<boolean>(false);
+  const [showAuditLedger, setShowAuditLedger] = useState<boolean>(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ['viop-decision-radar', currentTradeDate],
@@ -45,6 +47,9 @@ export const ViopDecisionPanel: React.FC<ViopDecisionPanelProps> = ({
 
   const macro = data.macro;
   const swingList: ViopSwingItem[] = activeTab === 'swing_10d' ? data.swing_10d : data.swing_5d;
+  const swingBacktest: ViopSwingBacktestItem[] =
+    activeTab === 'swing_10d' ? data.swing_10d_backtest || [] : data.swing_5d_backtest || [];
+  const activeChampion = swingList[0]?.champion_model || 'Ridge';
   const actionableSwings = swingList.filter((s) => s.conviction_tier !== 'WAIT');
   const displayedSwings = showWaitRows ? swingList : actionableSwings;
   const tacticalList: ViopTacticalItem[] = showWaitRows
@@ -190,7 +195,12 @@ export const ViopDecisionPanel: React.FC<ViopDecisionPanelProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-3 text-[11px] font-mono">
+        <div className="flex items-center gap-3 text-[11px] font-mono flex-wrap">
+          {activeTab !== 'tactical_1130' && (
+            <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              Crowned: <strong>{activeChampion}</strong>
+            </span>
+          )}
           {activeTab !== 'tactical_1130' && auditedSwingHr !== null && auditedSwingHr !== undefined && (
             <span className="text-slate-400">
               Audited 90D A+ Hit:{' '}
@@ -209,18 +219,101 @@ export const ViopDecisionPanel: React.FC<ViopDecisionPanelProps> = ({
               <strong className="text-emerald-400">{auditedTactAplus.toFixed(1)}%</strong>
             </span>
           )}
-          <button
-            onClick={() => setShowWaitRows((v) => !v)}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-slate-300"
-          >
-            {showWaitRows ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            {showWaitRows ? 'Actionable Only' : 'Show All 30'}
-          </button>
+          {activeTab !== 'tactical_1130' && swingBacktest.length > 0 && (
+            <button
+              onClick={() => setShowAuditLedger((v) => !v)}
+              className={`px-2.5 py-1 rounded-lg border transition-colors ${
+                showAuditLedger
+                  ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/40'
+                  : 'bg-slate-800/80 hover:bg-slate-700/80 border-slate-700 text-slate-300'
+              }`}
+            >
+              {showAuditLedger ? 'Live Calls' : '90D Audited Track'}
+            </button>
+          )}
+          {!showAuditLedger && (
+            <button
+              onClick={() => setShowWaitRows((v) => !v)}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-slate-300"
+            >
+              {showWaitRows ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              {showWaitRows ? 'Actionable Only' : 'Show All 30'}
+            </button>
+          )}
         </div>
       </div>
 
       {/* ── CONTENT TABLE ── */}
-      {activeTab !== 'tactical_1130' ? (
+      {activeTab !== 'tactical_1130' && showAuditLedger ? (
+        <div className="overflow-x-auto max-h-72 overflow-y-auto">
+          <table className="w-full text-left border-collapse font-mono text-xs">
+            <thead className="sticky top-0 bg-slate-900">
+              <tr className="border-b border-slate-800 text-[10px] uppercase text-slate-400">
+                <th className="py-2 pr-2">Origin → Exit</th>
+                <th className="py-2 px-2">Symbol</th>
+                <th className="py-2 px-2">Model</th>
+                <th className="py-2 px-2">Tier</th>
+                <th className="py-2 px-2">Call</th>
+                <th className="py-2 px-2 text-right">Actual %</th>
+                <th className="py-2 px-2 text-right">Trade PnL %</th>
+                <th className="py-2 pl-2 text-right">Result</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/60">
+              {swingBacktest.map((b) => (
+                <tr
+                  key={`${b.horizon}-${b.trade_date}-${b.symbol}`}
+                  onClick={() => onSelectSymbol(b.symbol)}
+                  className="hover:bg-slate-800/50 cursor-pointer"
+                >
+                  <td className="py-1.5 pr-2 text-slate-400">
+                    {b.trade_date} → {b.target_date_end}
+                  </td>
+                  <td className="py-1.5 px-2 font-bold text-white">{b.symbol}</td>
+                  <td className="py-1.5 px-2 text-indigo-300">{b.champion_model}</td>
+                  <td className="py-1.5 px-2">
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                        b.conviction_tier === 'A+'
+                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                          : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
+                      }`}
+                    >
+                      {b.conviction_tier}
+                    </span>
+                  </td>
+                  <td className={`py-1.5 px-2 font-bold ${b.action === 'BUY' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    {b.action}
+                  </td>
+                  <td className="py-1.5 px-2 text-right text-slate-300">
+                    {b.actual_return_pct >= 0 ? '+' : ''}
+                    {b.actual_return_pct.toFixed(2)}%
+                  </td>
+                  <td
+                    className={`py-1.5 px-2 text-right font-bold ${
+                      b.directional_return_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {b.directional_return_pct >= 0 ? '+' : ''}
+                    {b.directional_return_pct.toFixed(2)}%
+                  </td>
+                  <td className="py-1.5 pl-2 text-right">
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                        b.is_hit
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-rose-500/20 text-rose-300'
+                      }`}
+                    >
+                      {b.is_hit ? 'HIT' : 'MISS'}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : activeTab !== 'tactical_1130' ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse font-mono text-xs">
             <thead>

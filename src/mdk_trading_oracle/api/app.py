@@ -2774,7 +2774,7 @@ def get_viop_decision_radar(
             for r in rows:
                 item = {}
                 for k, v in r.items():
-                    if k in ("as_of_date", "calculated_at"):
+                    if k in ("as_of_date", "trade_date", "target_date_end", "calculated_at"):
                         item[k] = str(v) if v is not None else None
                     elif isinstance(v, float) and math.isnan(v):
                         item[k] = None
@@ -2795,6 +2795,16 @@ def get_viop_decision_radar(
                 {"d": dt_str},
             ).to_dicts()
         )
+        swing_5d_bt = _clean_rows(
+            db.query_pl(
+                "SELECT * FROM gold_viop_swing_backtests WHERE horizon = '5d' ORDER BY trade_date DESC, ABS(pred_return_pct) DESC LIMIT 40"
+            ).to_dicts()
+        )
+        swing_10d_bt = _clean_rows(
+            db.query_pl(
+                "SELECT * FROM gold_viop_swing_backtests WHERE horizon = '10d' ORDER BY trade_date DESC, ABS(pred_return_pct) DESC LIMIT 40"
+            ).to_dicts()
+        )
         tactical_1130 = _clean_rows(
             db.query_pl(
                 "SELECT * FROM gold_viop_tactical_signals WHERE as_of_date = %(d)s ORDER BY ABS(base_eod_score) DESC",
@@ -2807,6 +2817,8 @@ def get_viop_decision_radar(
             "macro": macro_payload,
             "swing_5d": swing_5d,
             "swing_10d": swing_10d,
+            "swing_5d_backtest": swing_5d_bt,
+            "swing_10d_backtest": swing_10d_bt,
             "tactical_1130": tactical_1130,
         }
     except Exception as e:
